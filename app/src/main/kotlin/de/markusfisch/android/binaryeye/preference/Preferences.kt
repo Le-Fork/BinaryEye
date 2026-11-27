@@ -104,9 +104,9 @@ class Preferences {
 			apply(DEFAULT_CAMERA, value)
 			field = value
 		}
-	var bulkModeDelay = "500"
-		set(value) {
-			apply(BULK_MODE_DELAY, value)
+	var bulkModeDelay = DEFAULT_BULK_MODE_DELAY
+		private set(value) {
+			apply(BULK_MODE_DELAY, value.toString())
 			field = value
 		}
 	var showToastInBulkMode = true
@@ -383,7 +383,7 @@ class Preferences {
 		json.put(TRY_HARDER, p, defaults.tryHarder)
 		json.put(BULK_MODE, p, defaults.bulkMode)
 		json.put(DEFAULT_CAMERA, p, defaults.defaultCamera)
-		json.put(BULK_MODE_DELAY, p, defaults.bulkModeDelay)
+		json.put(BULK_MODE_DELAY, p, defaults.bulkModeDelay.toString())
 		json.put(SHOW_TOAST_IN_BULK_MODE, p, defaults.showToastInBulkMode)
 		json.put(VIBRATE, p, defaults.vibrate)
 		json.put(BEEP, p, defaults.beep)
@@ -423,7 +423,9 @@ class Preferences {
 		return json.toString()
 	}
 
-	fun importProfile(context: Context, text: String): String? {
+	internal data class ProfileImport(val name: String, val settings: JSONObject)
+
+	internal fun parseProfileImport(text: String): ProfileImport? {
 		val json = try {
 			JSONObject(text)
 		} catch (_: Exception) {
@@ -451,16 +453,21 @@ class Preferences {
 		} else {
 			sanitized
 		}
-		if (!addProfile(name)) {
-			return null
-		}
+		return ProfileImport(name, json)
+	}
 
+	internal fun importProfile(context: Context, profile: ProfileImport): Boolean {
+		val (name, json) = profile
+		if (name in profiles || name == "${context.packageName}_preferences") {
+			return false
+		}
 		val target = context.getSharedPreferences(
 			name,
 			Context.MODE_PRIVATE
 		)
 		try {
 			target.edit {
+				clear()
 				val formatsArray = json.optJSONArray(BARCODE_FORMATS)
 				if (formatsArray != null) {
 					val formats = mutableSetOf<String>()
@@ -484,7 +491,12 @@ class Preferences {
 				putBoolean(TRY_HARDER, json)
 				putBoolean(BULK_MODE, json)
 				putString(DEFAULT_CAMERA, json)
-				putString(BULK_MODE_DELAY, json)
+				if (json.has(BULK_MODE_DELAY)) {
+					putString(
+						BULK_MODE_DELAY,
+						parseBulkModeDelay(json.optString(BULK_MODE_DELAY)).toString()
+					)
+				}
 				putBoolean(SHOW_TOAST_IN_BULK_MODE, json)
 				putBoolean(VIBRATE, json)
 				putBoolean(BEEP, json)
@@ -522,17 +534,14 @@ class Preferences {
 				putString(AUTOMATED_ACTIONS, json)
 			}
 		} catch (_: Exception) {
-			removeProfile(name)
-			target.edit {
-				clear()
-			}
-			return null
+			return false
 		}
 
-		return name
+		return addProfile(name)
 	}
 
 	fun update() {
+		val defaults = Preferences()
 		preferences.getStringSet(BARCODE_FORMATS, barcodeFormats)?.let {
 			barcodeFormats = addFormatsOnUpdate(
 				migrateCode39ToCode39Std(
@@ -570,10 +579,7 @@ class Preferences {
 		preferences.getString(DEFAULT_CAMERA, defaultCamera)?.also {
 			defaultCamera = it
 		}
-		bulkModeDelay = preferences.getString(
-			BULK_MODE_DELAY,
-			bulkModeDelay
-		) ?: bulkModeDelay
+		bulkModeDelay = parseBulkModeDelay(preferences.getString(BULK_MODE_DELAY, null))
 		showToastInBulkMode = preferences.getBoolean(
 			SHOW_TOAST_IN_BULK_MODE,
 			showToastInBulkMode
@@ -589,7 +595,7 @@ class Preferences {
 		preferences.getString(BEEP_TONE_URI, beepToneUri)?.also {
 			beepToneUri = it
 		}
-		useHistory = preferences.getBoolean(USE_HISTORY, useHistory)
+		useHistory = preferences.getBoolean(USE_HISTORY, defaults.useHistory)
 
 		// Map old setting to new one if it wasn't on default value.
 		val ignoreConsecutiveDuplicates = "ignore_consecutive_duplicates"
@@ -642,30 +648,30 @@ class Preferences {
 		}
 		sendScanActive = preferences.getBoolean(
 			SEND_SCAN_ACTIVE,
-			sendScanActive
+			defaults.sendScanActive
 		)
-		preferences.getString(SEND_SCAN_URL, sendScanUrl)?.also {
+		preferences.getString(SEND_SCAN_URL, defaults.sendScanUrl)?.also {
 			sendScanUrl = it
 		}
-		preferences.getString(SEND_SCAN_TYPE, sendScanType)?.also {
+		preferences.getString(SEND_SCAN_TYPE, defaults.sendScanType)?.also {
 			sendScanType = it
 		}
-		preferences.getString(SEND_SCAN_DEVICE_ID, sendScanDeviceId)?.also {
+		preferences.getString(SEND_SCAN_DEVICE_ID, defaults.sendScanDeviceId)?.also {
 			sendScanDeviceId = it
 		}
 		sendScanBluetooth = preferences.getBoolean(
 			SEND_SCAN_BLUETOOTH,
-			sendScanBluetooth
+			defaults.sendScanBluetooth
 		)
 		preferences.getString(
 			SEND_SCAN_BLUETOOTH_HOST,
-			sendScanBluetoothHost
+			defaults.sendScanBluetoothHost
 		)?.also {
 			sendScanBluetoothHost = it
 		}
 		sendScanKdeConnect = preferences.getBoolean(
 			SEND_SCAN_KDE_CONNECT,
-			sendScanKdeConnect
+			defaults.sendScanKdeConnect
 		)
 		preferences.getString(CUSTOM_LOCALE, customLocale)?.also {
 			customLocale = it
@@ -816,7 +822,7 @@ class Preferences {
 		putBoolean(TRY_HARDER, defaults.tryHarder)
 		putBoolean(BULK_MODE, defaults.bulkMode)
 		putString(DEFAULT_CAMERA, defaults.defaultCamera)
-		putString(BULK_MODE_DELAY, defaults.bulkModeDelay)
+		putString(BULK_MODE_DELAY, defaults.bulkModeDelay.toString())
 		putBoolean(SHOW_TOAST_IN_BULK_MODE, defaults.showToastInBulkMode)
 		putBoolean(VIBRATE, defaults.vibrate)
 		putBoolean(BEEP, defaults.beep)
@@ -868,6 +874,9 @@ class Preferences {
 		putBoolean(EXPAND_ESCAPE_SEQUENCES, false)
 		putBoolean(BRIGHTEN_SCREEN, true)
 	}
+
+	private fun parseBulkModeDelay(value: String?): Int =
+		value?.toIntOrNull()?.takeIf { it >= 0 } ?: DEFAULT_BULK_MODE_DELAY
 
 	private fun apply(label: String, value: Boolean) {
 		preferences.edit {
@@ -926,6 +935,7 @@ class Preferences {
 		private const val BULK_MODE = "bulk_mode"
 		private const val DEFAULT_CAMERA = "default_camera"
 		private const val BULK_MODE_DELAY = "bulk_mode_delay"
+		private const val DEFAULT_BULK_MODE_DELAY = 500
 		private const val SHOW_TOAST_IN_BULK_MODE = "show_toast_in_bulk_mode"
 		private const val VIBRATE = "vibrate"
 		private const val BEEP = "beep"
