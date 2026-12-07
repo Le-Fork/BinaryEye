@@ -4,7 +4,9 @@ import android.annotation.SuppressLint
 import android.app.SearchManager
 import android.content.Context
 import android.database.Cursor
+import android.database.sqlite.SQLiteException
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
@@ -15,6 +17,7 @@ import android.view.MenuItem
 import android.view.View
 import android.widget.EditText
 import android.widget.ListView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.view.ActionMode
 import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.SwitchCompat
@@ -30,6 +33,8 @@ import de.markusfisch.android.binaryeye.content.copyToClipboard
 import de.markusfisch.android.binaryeye.content.shareAsFile
 import de.markusfisch.android.binaryeye.content.shareText
 import de.markusfisch.android.binaryeye.database.Database
+import de.markusfisch.android.binaryeye.database.HistoryImport
+import de.markusfisch.android.binaryeye.database.copyHistoryImport
 import de.markusfisch.android.binaryeye.database.exportCsv
 import de.markusfisch.android.binaryeye.database.exportJson
 import de.markusfisch.android.binaryeye.io.askForFileName
@@ -45,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 class HistoryActivity : AbstractBaseActivity() {
 	private lateinit var useHistorySwitch: SwitchCompat
@@ -54,6 +60,13 @@ class HistoryActivity : AbstractBaseActivity() {
 
 	private val parentJob = Job()
 	private val scope = CoroutineScope(Dispatchers.IO + parentJob)
+	private val pickImportFile = registerForActivityResult(
+		ActivityResultContracts.OpenDocument()
+	) { uri ->
+		if (uri != null) {
+			importFromFile(uri)
+		}
+	}
 	private val actionModeCallback = object : ActionMode.Callback {
 		override fun onCreateActionMode(
 			mode: ActionMode,
@@ -247,6 +260,12 @@ class HistoryActivity : AbstractBaseActivity() {
 				true
 			}
 
+			R.id.import_history -> {
+				// The file type is detected from its content.
+				pickImportFile.launch(arrayOf("*/*"))
+				true
+			}
+
 			R.id.share_as_file -> {
 				this.pickListSeparatorAndShare(true)
 				true
@@ -410,6 +429,7 @@ class HistoryActivity : AbstractBaseActivity() {
 	}
 
 	private fun askToExportToFile() {
+		val query = filter
 		scope.launch {
 			val ac = this@HistoryActivity
 			progressView.useVisibility {
@@ -438,8 +458,8 @@ class HistoryActivity : AbstractBaseActivity() {
 					)
 				} ?: return@useVisibility
 				val message = when (delimiter) {
-					"db" -> db.exportDatabase(name)
-					else -> db.getScansDetailed(filter).use {
+					"db" -> db.exportDatabase(name, query)
+					else -> db.getScansDetailed(query).use {
 						when (delimiter) {
 							"json" -> ac.exportJson(name, it)
 							else -> ac.exportCsv(name, it, delimiter)
@@ -449,6 +469,84 @@ class HistoryActivity : AbstractBaseActivity() {
 				withContext(Dispatchers.Main) {
 					ac.toast(message)
 				}
+			}
+		}
+	}
+
+	private fun importFromFile(uri: Uri) {
+		scope.launch {
+			val ac = this@HistoryActivity
+			progressView.useVisibility {
+				val source = try {
+					ac.contentResolver.openInputStream(uri)?.let {
+						copyHistoryImport(it, ac.cacheDir)
+					}
+				} catch (_: IOException) {
+					null
+				} catch (_: SecurityException) {
+					null
+				}
+				if (source == null) {
+					withContext(Dispatchers.Main) {
+						ac.toast(R.string.error_importing_file)
+					}
+					return@useVisibility
+				}
+				source.use { importHistory(it) }
+			}
+		}
+	}
+
+	private suspend fun importHistory(source: HistoryImport) {
+		val preview = source.preview(db)
+		if (preview == null) {
+			withContext(Dispatchers.Main) {
+				toast(R.string.error_importing_file)
+			}
+			return
+		}
+		// Nothing to confirm if every row would be skipped.
+		if (preview.count > 0 &&
+			alertDialog<Boolean>(this) { resume ->
+				setTitle(R.string.import_from_file)
+				setMessage(
+					getString(
+						R.string.import_confirm,
+						preview.count,
+						preview.skipped
+					)
+				)
+				setPositiveButton(android.R.string.ok) { _, _ ->
+					resume(true)
+				}
+				setNegativeButton(android.R.string.cancel) { _, _ ->
+					resume(false)
+				}
+			} != true
+		) {
+			return
+		}
+		val imported = try {
+			if (preview.count == 0) 0 else source.import(db, preview)
+		} catch (_: SQLiteException) {
+			null
+		}
+		withContext(Dispatchers.Main) {
+			if (imported == null) {
+				// The file was fine, writing the history failed.
+				toast(R.string.error_saving_file)
+			} else {
+				// Scans added since the preview are skipped too.
+				val skipped = preview.skipped +
+						preview.count - imported
+				toast(
+					getString(
+						R.string.import_result,
+						imported,
+						skipped
+					)
+				)
+				updateAndClearFilter()
 			}
 		}
 	}

@@ -366,6 +366,10 @@ class EncodeActivity : AbstractBaseActivity() {
 		// non-printable characters.
 		return if (text.any { it.code < 32 && it.code !in setOf(9, 10, 13) }) {
 			// Do not expand UTF-8 sequences in binary data.
+			if (text.any { it.code > 0xff }) {
+				toast(R.string.error_encoding_barcode)
+				return null
+			}
 			text.toByteArray(Charsets.ISO_8859_1)
 		} else {
 			text
@@ -443,20 +447,41 @@ private fun Boolean.setVisibilityFor(vararg views: View) {
 	}
 }
 
+private const val SEPARATE_EC_LEVELS = 1 shl 20
+
 private fun BarcodeFormat.packEcLevel(packed: Int, level: Int): Int {
+	val current = if (packed and SEPARATE_EC_LEVELS != 0) {
+		packed
+	} else {
+		val micro = BarcodeFormat.MicroQRCode.unpackEcLevel(packed)
+		val rectangular = BarcodeFormat.RMQRCode.unpackEcLevel(packed)
+		SEPARATE_EC_LEVELS or (packed and 0xfff) or
+				(micro shl BarcodeFormat.MicroQRCode.ecLevelShift()) or
+				(rectangular shl BarcodeFormat.RMQRCode.ecLevelShift())
+	}
 	val s = ecLevelShift()
-	return (level shl s) or (packed and (15 shl s).inv())
+	return (level shl s) or (current and (15 shl s).inv())
 }
 
-private fun BarcodeFormat.unpackEcLevel(packed: Int) =
-	(packed shr ecLevelShift()) and 15
+private fun BarcodeFormat.unpackEcLevel(packed: Int): Int {
+	val shift = if (packed and SEPARATE_EC_LEVELS == 0) {
+		when (this) {
+			BarcodeFormat.MicroQRCode -> 3
+			BarcodeFormat.RMQRCode -> 2
+			else -> ecLevelShift()
+		}
+	} else {
+		ecLevelShift()
+	}
+	return (packed shr shift) and 15
+}
 
 private fun BarcodeFormat.ecLevelShift() = when (this) {
 	BarcodeFormat.Aztec -> 0
 	BarcodeFormat.QRCode -> 4
-	BarcodeFormat.MicroQRCode -> 3
-	BarcodeFormat.RMQRCode -> 2
 	BarcodeFormat.PDF417 -> 8
+	BarcodeFormat.MicroQRCode -> 12
+	BarcodeFormat.RMQRCode -> 16
 	else -> throw IllegalArgumentException("$this does not have error levels")
 }
 
@@ -508,6 +533,9 @@ private fun InputStream.readBytesMax(max: Int): ByteArray {
 			break
 		}
 		offset += read
+	}
+	if (offset == max && read() != -1) {
+		throw IOException("File exceeds the barcode import limit")
 	}
 	return result.copyOf(offset)
 }

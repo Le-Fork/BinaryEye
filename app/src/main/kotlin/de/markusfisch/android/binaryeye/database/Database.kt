@@ -6,6 +6,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.core.database.sqlite.transaction
 import de.markusfisch.android.binaryeye.app.prefs
 import de.markusfisch.android.binaryeye.content.ParsedContentType
 import de.markusfisch.android.binaryeye.content.parseData
@@ -17,6 +18,7 @@ import de.markusfisch.android.binaryeye.zxingcpp.oldToNewFormatNames
 import de.markusfisch.android.zxingcpp.ZxingCpp.BarcodeFormat
 import java.io.File
 import java.io.IOException
+import java.util.BitSet
 
 class Database {
 	private lateinit var db: SQLiteDatabase
@@ -28,10 +30,12 @@ class Database {
 		fillMissingContentTypes()
 	}
 
-	fun exportDatabase(fileName: String): Boolean = try {
+	fun exportDatabase(fileName: String, query: String?): Boolean = try {
 		val snapshot = File.createTempFile("history-export-", ".db", context.cacheDir)
 		try {
-			copyDatabaseSnapshot(db.path, snapshot)
+			copyDatabaseSnapshot(
+				db.path, snapshot, getWhereClause(query), getWhereArguments(query).orEmpty()
+			)
 			context.writeExternalFile(fileName, "application/vnd.sqlite3") { output ->
 				snapshot.inputStream().use { it.copyTo(output) }
 			}
@@ -212,39 +216,92 @@ class Database {
 
 			else -> Unit
 		}
-		return db.insert(
-			SCANS,
-			null,
-			ContentValues().apply {
-				put(SCANS_DATETIME, scan.dateTime)
-				put(SCANS_TEXT, scan.text)
-				if (scan.raw != null) {
-					put(SCANS_RAW, scan.raw)
-				}
-				put(SCANS_FORMAT, scan.format.name)
-				scan.errorCorrectionLevel?.let {
-					put(SCANS_ERROR_CORRECTION_LEVEL, it)
-				}
-				put(SCANS_VERSION, scan.version)
-				put(SCANS_DATA_MASK, scan.dataMask)
-				if (scan.symbol != null) {
-					put(SCANS_SYMBOL_WIDTH, scan.symbol.width)
-					put(SCANS_SYMBOL_HEIGHT, scan.symbol.height)
-					put(SCANS_SYMBOL_DATA, scan.symbol.data)
-				}
-				put(SCANS_SEQUENCE_SIZE, scan.sequenceSize)
-				put(SCANS_SEQUENCE_INDEX, scan.sequenceIndex)
-				put(SCANS_SEQUENCE_ID, scan.sequenceId)
-				scan.country?.let { put(SCANS_GTIN_COUNTRY, it) }
-				scan.addOn?.let { put(SCANS_GTIN_ADD_ON, it) }
-				scan.price?.let { put(SCANS_GTIN_PRICE, it) }
-				scan.issueNumber?.let { put(SCANS_GTIN_ISSUE_NUMBER, it) }
-				put(SCANS_PINNED, if (scan.pinned) 1 else 0)
-				put(
-					SCANS_CONTENT_TYPE,
-					getContentType(scan.text, scan.raw, scan.format.name).name
-				)
+		return db.insert(SCANS, null, scan.toContentValues())
+	}
+
+	// Inserts all or nothing and skips scans that are already there.
+	fun importScans(scans: Iterable<Scan>): Int = db.transaction {
+		scans.count {
+			!hasScan(it) && insertOrThrow(SCANS, null, it.toContentValues()) > 0
+		}
+	}
+
+	// Input is ordered by timestamp, so only one timestamp's keys are needed.
+	internal fun previewImport(scans: Sequence<Scan?>): HistoryImport.Preview {
+		val rows = BitSet()
+		val seen = HashSet<List<String>>()
+		var dateTime: String? = null
+		var skipped = 0
+		scans.forEachIndexed { index, scan ->
+			if (scan != null && dateTime != scan.dateTime) {
+				dateTime = scan.dateTime
+				seen.clear()
 			}
+			if (scan != null && seen.add(scan.importKey()) && !hasScan(scan)) {
+				rows.set(index)
+			} else {
+				skipped++
+			}
+		}
+		return HistoryImport.Preview(rows, skipped)
+	}
+
+	private fun Scan.importKey() = listOf(
+		dateTime,
+		format.name,
+		text,
+		if (text.isEmpty()) raw?.toHexString().orEmpty() else ""
+	)
+
+	// Binary scans have no text, so they are compared by their bytes.
+	private fun hasScan(scan: Scan): Boolean {
+		val rawHex = if (scan.text.isEmpty()) {
+			scan.raw?.toHexString()?.uppercase() ?: return false
+		} else {
+			""
+		}
+		return db.rawQuery(
+			"""SELECT 1
+				FROM $SCANS
+				WHERE $SCANS_DATETIME = ?
+					AND $SCANS_FORMAT = ?
+					AND $SCANS_TEXT = ?
+					AND ($SCANS_TEXT != '' OR hex($SCANS_RAW) = ?)
+				LIMIT 1
+			""".trimMargin(),
+			arrayOf(scan.dateTime, scan.format.name, scan.text, rawHex)
+		).use { it.moveToFirst() }
+	}
+
+	private fun Scan.toContentValues() = ContentValues().apply {
+		put(SCANS_DATETIME, dateTime)
+		put(SCANS_TEXT, text)
+		if (raw != null) {
+			put(SCANS_RAW, raw)
+		}
+		put(SCANS_FORMAT, format.name)
+		errorCorrectionLevel?.let {
+			put(SCANS_ERROR_CORRECTION_LEVEL, it)
+		}
+		put(SCANS_VERSION, version)
+		put(SCANS_DATA_MASK, dataMask)
+		if (symbol != null) {
+			put(SCANS_SYMBOL_WIDTH, symbol.width)
+			put(SCANS_SYMBOL_HEIGHT, symbol.height)
+			put(SCANS_SYMBOL_DATA, symbol.data)
+		}
+		put(SCANS_SEQUENCE_SIZE, sequenceSize)
+		put(SCANS_SEQUENCE_INDEX, sequenceIndex)
+		put(SCANS_SEQUENCE_ID, sequenceId)
+		country?.let { put(SCANS_GTIN_COUNTRY, it) }
+		addOn?.let { put(SCANS_GTIN_ADD_ON, it) }
+		price?.let { put(SCANS_GTIN_PRICE, it) }
+		issueNumber?.let { put(SCANS_GTIN_ISSUE_NUMBER, it) }
+		label?.let { put(SCANS_NAME, it) }
+		put(SCANS_PINNED, if (pinned) 1 else 0)
+		put(
+			SCANS_CONTENT_TYPE,
+			getContentType(text, raw, format.name).name
 		)
 	}
 
@@ -373,9 +430,10 @@ class Database {
 	).type
 
 	private class OpenHelper(context: Context) :
-		SQLiteOpenHelper(context, FILE_NAME, null, 11) {
+		SQLiteOpenHelper(context, FILE_NAME, null, 12) {
 		override fun onCreate(db: SQLiteDatabase) {
 			db.createScans()
+			db.createScanDateIndex()
 		}
 
 		override fun onUpgrade(
@@ -412,6 +470,9 @@ class Database {
 			}
 			if (oldVersion < 11) {
 				db.addContentTypeColumn()
+			}
+			if (oldVersion < 12) {
+				db.createScanDateIndex()
 			}
 		}
 	}
@@ -480,6 +541,10 @@ class Database {
 
 		private fun SQLiteDatabase.addRawColumn() {
 			execSQL("ALTER TABLE $SCANS ADD COLUMN $SCANS_RAW BLOB".trimMargin())
+		}
+
+		private fun SQLiteDatabase.createScanDateIndex() {
+			execSQL("CREATE INDEX scans_datetime ON $SCANS ($SCANS_DATETIME)")
 		}
 
 		private fun SQLiteDatabase.addMetaDataColumns() {
