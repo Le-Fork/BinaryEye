@@ -5,14 +5,22 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.Spinner
 import de.markusfisch.android.binaryeye.R
+import de.markusfisch.android.binaryeye.content.ContentTemplate
 import de.markusfisch.android.binaryeye.net.createEncodeDeeplink
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.fakes.RoboMenuItem
 import java.io.File
@@ -66,4 +74,107 @@ class EncodeActivityTest {
 			)
 		}
 	}
+
+	@Test
+	fun encodesWifiFormAndKeepsItAfterRecreation() {
+		Robolectric.buildActivity(EncodeActivity::class.java).setup().use { controller ->
+			val main = shadowOf(Looper.getMainLooper())
+			val activity = controller.get()
+			activity.findViewById<Spinner>(R.id.template).setSelection(
+				ContentTemplate.WIFI.ordinal
+			)
+			main.idle()
+			val form = activity.findViewById<LinearLayout>(R.id.template_form)
+			val (ssid, password) = form.editTexts()
+			ssid.setText("Home")
+			password.setText("secret123")
+
+			controller.recreate()
+			main.idle()
+			val recreated = controller.get()
+			val recreatedForm = recreated.findViewById<LinearLayout>(R.id.template_form)
+			assertEquals("Home", recreatedForm.editTexts()[0].text.toString())
+			recreated.findViewById<View>(R.id.encode).performClick()
+			main.idle()
+			assertEquals(
+				"WIFI:T:WPA;S:Home;P:secret123;;",
+				shadowOf(recreated).nextStartedActivity.getStringExtra("content_text")
+			)
+		}
+	}
+
+	@Test
+	fun showsErrorForInvalidFormInput() {
+		Robolectric.buildActivity(EncodeActivity::class.java).setup().use { controller ->
+			val main = shadowOf(Looper.getMainLooper())
+			val activity = controller.get()
+			activity.findViewById<Spinner>(R.id.template).setSelection(
+				ContentTemplate.PHONE.ordinal
+			)
+			main.idle()
+			activity.findViewById<View>(R.id.encode).performClick()
+			main.idle()
+			val phone = activity.findViewById<LinearLayout>(R.id.template_form).editTexts()[0]
+			assertEquals(activity.getString(R.string.error_required_field), phone.error)
+			assertEquals(null, shadowOf(activity).nextStartedActivity)
+		}
+	}
+
+	@Test
+	fun turnsFormIntoEditableText() {
+		Robolectric.buildActivity(EncodeActivity::class.java).setup().use { controller ->
+			val main = shadowOf(Looper.getMainLooper())
+			val activity = controller.get()
+			val templateView = activity.findViewById<Spinner>(R.id.template)
+			templateView.setSelection(ContentTemplate.CONTACT.ordinal)
+			main.idle()
+			val form = activity.findViewById<LinearLayout>(R.id.template_form)
+			form.editTexts()[0].setText("Jane")
+			form.editTexts()[2].setText("ACME, Inc.")
+
+			activity.onOptionsItemSelected(RoboMenuItem(R.id.edit_as_text))
+			main.idle()
+
+			assertEquals(ContentTemplate.TEXT.ordinal, templateView.selectedItemPosition)
+			val content = activity.findViewById<EditText>(R.id.content).text.toString()
+			assertEquals(
+				"BEGIN:VCARD\nVERSION:3.0\nN:;Jane;;;\nFN:Jane\nORG:ACME\\, Inc.\nEND:VCARD",
+				content
+			)
+			// The escaped comma must survive encoding.
+			assertFalse(activity.findViewById<CheckBox>(R.id.unescape).isChecked)
+		}
+	}
+
+	@Test
+	fun turnsSharedVCardIntoForm() {
+		val vcard = "BEGIN:VCARD\nVERSION:3.0\nN:Doe;Jane;;;\nPHOTO;ENCODING=b:AAAA\nEND:VCARD"
+		val intent = EncodeActivity.newIntent(RuntimeEnvironment.getApplication(), vcard)
+		Robolectric.buildActivity(EncodeActivity::class.java, intent).setup().use { controller ->
+			val main = shadowOf(Looper.getMainLooper())
+			val activity = controller.get()
+			main.idle()
+			activity.onOptionsItemSelected(RoboMenuItem(R.id.edit_as_form))
+			main.idle()
+
+			assertEquals(
+				ContentTemplate.CONTACT.ordinal,
+				activity.findViewById<Spinner>(R.id.template).selectedItemPosition
+			)
+			val fields = activity.findViewById<LinearLayout>(R.id.template_form).editTexts()
+			assertEquals("Jane", fields[0].text.toString())
+			assertEquals("Doe", fields[1].text.toString())
+		}
+	}
+}
+
+private fun ViewGroup.editTexts(): List<EditText> {
+	val result = mutableListOf<EditText>()
+	for (i in 0 until childCount) {
+		when (val child = getChildAt(i)) {
+			is EditText -> result.add(child)
+			is ViewGroup -> result.addAll(child.editTexts())
+		}
+	}
+	return result
 }

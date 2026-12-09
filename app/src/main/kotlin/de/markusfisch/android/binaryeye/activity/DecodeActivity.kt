@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,7 +14,9 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.Spannable
 import android.text.SpannableString
+import android.text.SpannableStringBuilder
 import android.text.TextWatcher
+import android.text.style.StyleSpan
 import android.text.style.TypefaceSpan
 import android.view.Menu
 import android.view.MenuInflater
@@ -25,6 +28,7 @@ import android.widget.LinearLayout
 import android.widget.TableLayout
 import android.widget.TableRow
 import android.widget.TextView
+import androidx.core.content.IntentCompat
 import androidx.core.widget.TextViewCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -40,6 +44,9 @@ import de.markusfisch.android.binaryeye.app.hasWritePermission
 import de.markusfisch.android.binaryeye.app.prefs
 import de.markusfisch.android.binaryeye.content.ContentBarcode
 import de.markusfisch.android.binaryeye.content.ParsedContentType
+import de.markusfisch.android.binaryeye.content.UrlCheck
+import de.markusfisch.android.binaryeye.content.UrlWarning
+import de.markusfisch.android.binaryeye.content.checkUrl
 import de.markusfisch.android.binaryeye.content.copyToClipboard
 import de.markusfisch.android.binaryeye.content.openUrl
 import de.markusfisch.android.binaryeye.content.parseData
@@ -62,6 +69,7 @@ import de.markusfisch.android.zxingcpp.ZxingCpp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -85,8 +93,12 @@ class DecodeActivity : AbstractBaseActivity() {
 	private lateinit var recreationView: ImageView
 	private lateinit var labelView: EditText
 	private lateinit var fab: FloatingActionButton
+	private lateinit var urlWarningView: TextView
 	private lateinit var scan: Scan
 	private lateinit var format: String
+	private var replayScans: List<Scan> = emptyList()
+	private var replayJob: Job? = null
+	private var replayIndex = 0
 
 	private val parentJob = Job()
 	private val scope: CoroutineScope = CoroutineScope(
@@ -152,6 +164,7 @@ class DecodeActivity : AbstractBaseActivity() {
 
 		scan = intent?.extras?.getBundle(SCAN_BUNDLE)?.toScan()
 			?: throw IllegalArgumentException("DecodeActivity needs a Scan")
+		replayScans = intent.getSequenceScans()
 
 		isBinary = scan.text.isEmpty()
 		originalBytes = scan.raw ?: scan.text.toByteArray()
@@ -173,6 +186,7 @@ class DecodeActivity : AbstractBaseActivity() {
 		recreationView = findViewById(R.id.recreation)
 		labelView = findViewById(R.id.label)
 		fab = findViewById(R.id.open)
+		urlWarningView = findViewById(R.id.url_warning)
 
 		contentHeadlineView.setText(
 			if (isBinary) {
@@ -220,8 +234,21 @@ class DecodeActivity : AbstractBaseActivity() {
 		updateViewsAndFab(scan.text, originalBytes)
 	}
 
+	override fun onResume() {
+		super.onResume()
+		// onPause() stops the replay of a sequence, so restart it.
+		if (replayJob == null &&
+			replayScans.size > 1 &&
+			prefs.showRecreation &&
+			(isBinary || content == scan.text)
+		) {
+			showReplay(recreationView)
+		}
+	}
+
 	override fun onPause() {
 		super.onPause()
+		stopReplay()
 		val id = scan.id
 		if (id > 0) {
 			val newLabel = labelView.text.toString().trim()
@@ -272,7 +299,11 @@ class DecodeActivity : AbstractBaseActivity() {
 			fab.setOnClickListener {
 				executeAction(content)
 			}
-			if (justScanned && prefs.openImmediately) {
+			if (justScanned && prefs.openImmediately &&
+				checkUrl(content)?.warnings?.any {
+					it.blocksOpeningImmediately
+				} != true
+			) {
 				closeAutomatically = true
 				executeAction(content)
 			}
@@ -310,6 +341,7 @@ class DecodeActivity : AbstractBaseActivity() {
 	}
 
 	private fun updateViews(text: String, bytes: ByteArray) {
+		updateUrlWarning(text)
 		dataView.fillDataView(text, bytes, text != scan.text)
 		characterCountView.text = resources.getQuantityString(
 			R.plurals.character_count,
@@ -343,6 +375,11 @@ class DecodeActivity : AbstractBaseActivity() {
 					addQuietZone = true
 				)
 			}
+			if (unmodified && replayScans.size > 1) {
+				showReplay(v)
+				return@showIf
+			}
+			stopReplay()
 			try {
 				v.setImageBitmap(barcode.bitmap(recreationSize))
 				v.setOnClickListener {
@@ -357,6 +394,9 @@ class DecodeActivity : AbstractBaseActivity() {
 				clearRecreation()
 			}
 		}
+		if (!prefs.showRecreation) {
+			stopReplay()
+		}
 		hexView.showIf(prefs.showHexDump) { v ->
 			hexHeadlineView.visibility = View.VISIBLE
 			v.text = hexDump(bytes)
@@ -369,11 +409,90 @@ class DecodeActivity : AbstractBaseActivity() {
 		}
 	}
 
+	private fun updateUrlWarning(text: String) {
+		val check = if (isBinary) null else checkUrl(text)
+		if (check == null || check.warnings.isEmpty()) {
+			urlWarningView.visibility = View.GONE
+			return
+		}
+		val title = getString(R.string.url_warning_title)
+		urlWarningView.text = SpannableStringBuilder(title).apply {
+			setSpan(
+				StyleSpan(Typeface.BOLD),
+				0,
+				title.length,
+				Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+			)
+			for (warning in check.warnings) {
+				append("\n• ")
+				append(warning.describe(check))
+			}
+		}
+		urlWarningView.visibility = View.VISIBLE
+	}
+
+	private fun UrlWarning.describe(check: UrlCheck): String = when (this) {
+		UrlWarning.INTERNATIONAL_DOMAIN -> getString(
+			R.string.url_warning_international_domain,
+			check.host
+		)
+
+		UrlWarning.USER_INFO -> getString(
+			R.string.url_warning_user_info,
+			check.host
+		)
+
+		UrlWarning.IP_ADDRESS -> getString(
+			R.string.url_warning_ip_address,
+			check.host
+		)
+
+		UrlWarning.SHORTENER -> getString(R.string.url_warning_shortener)
+		UrlWarning.INSECURE -> getString(R.string.url_warning_insecure)
+	}
+
 	private fun clearRecreation() {
+		stopReplay()
 		recreationView.apply {
 			setImageBitmap(null)
 			setOnClickListener(null)
 		}
+	}
+
+	private fun showReplay(view: ImageView) {
+		stopReplay()
+		replayIndex = 0
+		showReplayFrame(view)
+		replayJob = scope.launch {
+			while (true) {
+				delay(500)
+				replayIndex = (replayIndex + 1) % replayScans.size
+				showReplayFrame(view)
+			}
+		}
+	}
+
+	private fun showReplayFrame(view: ImageView) {
+		val replayScan = replayScans.getOrNull(replayIndex) ?: return
+		try {
+			val barcode = replayScan.toBarcode()
+			view.setImageBitmap(barcode.bitmap(recreationSize))
+			view.setOnClickListener {
+				view.context.hideSoftKeyboard(contentView)
+				view.post {
+					startActivity(
+						BarcodeActivity.newIntent(this, barcode)
+					)
+				}
+			}
+		} catch (_: RuntimeException) {
+			clearRecreation()
+		}
+	}
+
+	private fun stopReplay() {
+		replayJob?.cancel()
+		replayJob = null
 	}
 
 	private fun LinearLayout.fillDataView(
@@ -413,6 +532,7 @@ class DecodeActivity : AbstractBaseActivity() {
 
 	private fun TableLayout.fillMetaView(scan: Scan) {
 		val items = mutableListOf(
+			Field(R.string.quantity, scan.quantity.takeIf { it > 1 }?.toString()),
 			Field(R.string.error_correction_level, scan.errorCorrectionLevel),
 			Field(R.string.sequence_size, scan.sequenceSize.positiveToString()),
 			Field(R.string.sequence_index, scan.sequenceIndex.positiveToString()),
@@ -763,6 +883,7 @@ class DecodeActivity : AbstractBaseActivity() {
 		const val DECODED_SCAN = "decoded_scan"
 		const val DECODED = "decoded"
 		private const val SCAN_BUNDLE = "scan_bundle"
+		const val SEQUENCE_SCANS = "sequence_scans"
 		private const val OPEN_DOCUMENT = 1
 		private const val SCHEME_FILE = "file://"
 		private const val SHOW_WHEN_LOCKED = "show_when_locked"
@@ -770,13 +891,20 @@ class DecodeActivity : AbstractBaseActivity() {
 		fun newIntent(
 			context: Context,
 			scan: Scan,
-			showWhenLocked: Boolean = false
+			showWhenLocked: Boolean = false,
+			replayScans: List<Scan> = emptyList()
 		): Intent {
 			val args = Bundle()
 			args.putBundle(SCAN_BUNDLE, scan.toBundle())
 			return Intent(context, DecodeActivity::class.java).apply {
 				putExtra(DECODED_SCAN, true)
 				putExtra(SHOW_WHEN_LOCKED, showWhenLocked)
+				if (replayScans.isNotEmpty()) {
+					putParcelableArrayListExtra(
+						SEQUENCE_SCANS,
+						ArrayList(replayScans.map { it.toBundle() })
+					)
+				}
 				putExtras(args)
 			}
 		}
@@ -789,6 +917,17 @@ private fun MutableList<Field>.addField(
 	link: String? = null
 ) {
 	add(Field(key, value, link))
+}
+
+private fun Intent?.getSequenceScans(): List<Scan> {
+	val bundles = this?.let {
+		IntentCompat.getParcelableArrayListExtra(
+			it,
+			DecodeActivity.SEQUENCE_SCANS,
+			Bundle::class.java
+		)
+	} ?: return emptyList()
+	return bundles.mapNotNull(Bundle::toScan)
 }
 
 private inline fun <T : View> T.showIf(
