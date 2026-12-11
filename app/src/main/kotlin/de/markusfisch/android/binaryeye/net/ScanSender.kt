@@ -2,6 +2,7 @@ package de.markusfisch.android.binaryeye.net
 
 import androidx.fragment.app.FragmentActivity
 import de.markusfisch.android.binaryeye.app.prefs
+import de.markusfisch.android.binaryeye.camera.SMALL_SCAN_IMAGE_SIZE
 import de.markusfisch.android.binaryeye.content.openUrl
 import de.markusfisch.android.binaryeye.database.Scan
 import de.markusfisch.android.binaryeye.fragment.withLocalNetworkPermission
@@ -10,25 +11,72 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
+import java.net.MalformedURLException
 import java.net.URL
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 
 private const val READ_TIMEOUT_MS = 10_000
 private const val RESPONSE_PREVIEW_LENGTH = 240
+private const val MAX_REDIRECTS = 5
+private const val MAX_PENDING_IMAGE_UPLOADS = 8
+private val redirectCodes = setOf(
+	HttpURLConnection.HTTP_MOVED_PERM,
+	HttpURLConnection.HTTP_MOVED_TEMP,
+	HttpURLConnection.HTTP_SEE_OTHER,
+	307, // Temporary Redirect
+	308 // Permanent Redirect
+)
 
 private const val SEND_TYPE_GET_ADD_CONTENT = "0"
 private const val SEND_TYPE_GET_QUERY_STRING = "1"
 private const val SEND_TYPE_POST_FORM = "2"
 private const val SEND_TYPE_POST_JSON = "3"
 private const val SEND_TYPE_EXTERNAL_BROWSER = "4"
+private const val SEND_TYPE_POST_MULTIPART_IMAGE = "5"
+private const val SEND_TYPE_POST_MULTIPART_SMALL_IMAGE = "6"
 
-fun FragmentActivity.sendAsync(
+internal fun isImageSendType(type: String) =
+	type == SEND_TYPE_POST_MULTIPART_IMAGE ||
+			type == SEND_TYPE_POST_MULTIPART_SMALL_IMAGE
+
+internal fun shouldSendScanImage() = prefs.sendScanActive &&
+		prefs.sendScanUrl.isNotEmpty() && isImageSendType(prefs.sendScanType)
+
+/** Longest side of the camera image to send, or null for the full frame. */
+internal fun scanImageMaxSize(type: String = prefs.sendScanType) =
+	if (type == SEND_TYPE_POST_MULTIPART_SMALL_IMAGE) SMALL_SCAN_IMAGE_SIZE else null
+
+// Send camera images one after another so they don't pile up in memory
+// when the network is slow.
+private val imageUploads = Dispatchers.IO.limitedParallelism(1)
+private val imageUploadLimit = UploadLimit(MAX_PENDING_IMAGE_UPLOADS)
+
+internal class UploadLimit(private val max: Int) {
+	private val pending = AtomicInteger()
+
+	fun tryAcquire() = if (pending.incrementAndGet() > max) {
+		pending.decrementAndGet()
+		false
+	} else {
+		true
+	}
+
+	fun release() {
+		pending.decrementAndGet()
+	}
+}
+
+internal fun FragmentActivity.sendAsync(
 	scan: Scan,
 	url: String = prefs.sendScanUrl,
 	type: String = prefs.sendScanType,
+	image: ByteArray? = null,
 	callback: (Int?, String?) -> Unit
 ) {
 	val extras = mapOf(
@@ -40,8 +88,22 @@ fun FragmentActivity.sendAsync(
 	}
 	withLocalNetworkPermission {
 		// Public destinations remain accessible if permission is denied.
-		CoroutineScope(Dispatchers.IO).launch(Dispatchers.IO) {
-			val response = scan.send(url, type, extras) ?: return@launch
+		val limited = image != null
+		if (limited && !imageUploadLimit.tryAcquire()) {
+			// Drop this scan rather than run out of memory.
+			callback(null, null)
+			return@withLocalNetworkPermission
+		}
+		CoroutineScope(Dispatchers.IO).launch(
+			if (limited) imageUploads else Dispatchers.IO
+		) {
+			val response = try {
+				scan.send(url, type, extras, image)
+			} finally {
+				if (limited) {
+					imageUploadLimit.release()
+				}
+			} ?: return@launch
 			withContext(Dispatchers.Main) {
 				callback(response.code, response.body)
 			}
@@ -49,10 +111,11 @@ fun FragmentActivity.sendAsync(
 	}
 }
 
-private fun Scan.send(
+internal fun Scan.send(
 	url: String,
 	type: String,
-	extras: Map<String, String>
+	extras: Map<String, String>,
+	image: ByteArray?
 ): Response? = when (type) {
 	SEND_TYPE_GET_ADD_CONTENT -> request(
 		url + text.urlEncode()
@@ -64,6 +127,7 @@ private fun Scan.send(
 
 	SEND_TYPE_POST_FORM -> request(url) { con ->
 		con.requestMethod = "POST"
+		con.doOutput = true
 		con.setRequestProperty(
 			"Content-Type",
 			"application/x-www-form-urlencoded"
@@ -76,11 +140,27 @@ private fun Scan.send(
 
 	SEND_TYPE_POST_JSON -> request(url) { con ->
 		con.requestMethod = "POST"
+		con.doOutput = true
 		con.setRequestProperty("Content-Type", "application/json")
 		con.outputStream.apply {
 			write(asJson(extras).toString().toByteArray())
 			close()
 		}
+	}
+
+	SEND_TYPE_POST_MULTIPART_IMAGE,
+	SEND_TYPE_POST_MULTIPART_SMALL_IMAGE -> request(url) { con ->
+		val boundary = "BinaryEye-${UUID.randomUUID()}"
+		val parts = multipartParts(getMap(extras), image, boundary)
+		con.requestMethod = "POST"
+		con.doOutput = true
+		con.setRequestProperty(
+			"Content-Type",
+			"multipart/form-data; boundary=$boundary"
+		)
+		// Write the image as it is instead of copying it into one body.
+		con.setFixedLengthStreamingMode(parts.sumOf { it.size.toLong() })
+		con.outputStream.use { out -> parts.forEach { out.write(it) } }
 	}
 
 	else -> null
@@ -111,6 +191,32 @@ internal fun Scan.asJson(
 	getMap(extras).forEach { (k, v) -> put(k, v) }
 }
 
+internal fun multipartParts(
+	fields: Map<String, String>,
+	jpeg: ByteArray?,
+	boundary: String
+): List<ByteArray> {
+	val head = ByteArrayOutputStream().apply {
+		fun writeLine(line: String = "") = write("$line\r\n".toByteArray())
+		fields.forEach { (name, value) ->
+			writeLine("--$boundary")
+			writeLine("Content-Disposition: form-data; name=\"$name\"")
+			writeLine()
+			writeLine(value)
+		}
+		if (jpeg != null) {
+			writeLine("--$boundary")
+			writeLine(
+				"Content-Disposition: form-data; name=\"image\"; filename=\"scan.jpg\""
+			)
+			writeLine("Content-Type: image/jpeg")
+			writeLine()
+		}
+	}.toByteArray()
+	val tail = "${if (jpeg != null) "\r\n" else ""}--$boundary--\r\n".toByteArray()
+	return listOfNotNull(head, jpeg, tail)
+}
+
 private fun Scan.getMap(extras: Map<String, String>): Map<String, String> = (mapOf(
 	"content" to text,
 	"raw" to raw?.toHexString(),
@@ -137,20 +243,56 @@ private fun request(
 	readSuccessBody: Boolean = true,
 	writer: ((HttpURLConnection) -> Any)? = null
 ): Response {
+	var target = url
+	var write = writer
+	var redirects = 0
+	while (true) {
+		val (response, location) = connect(
+			target,
+			followRedirects && redirects < MAX_REDIRECTS,
+			readTimeout,
+			readSuccessBody,
+			write
+		)
+		location ?: return response
+		if (response.code == HttpURLConnection.HTTP_SEE_OTHER) {
+			// The server has taken the request and points to a result.
+			write = null
+		}
+		target = location
+		++redirects
+	}
+}
+
+/** Returns the response, or the location to send the request to next. */
+private fun connect(
+	url: String,
+	followRedirects: Boolean,
+	readTimeout: Int,
+	readSuccessBody: Boolean,
+	writer: ((HttpURLConnection) -> Any)?
+): Pair<Response, String?> {
 	var con: HttpURLConnection? = null
 	return try {
 		val target = URL(url)
 		if (target.protocol != "http" && target.protocol != "https") {
-			return Response(null, null)
+			return Response(null, null) to null
 		}
 		con = target.openConnection() as HttpURLConnection
 		con.connectTimeout = 5000
 		con.readTimeout = readTimeout
-		con.instanceFollowRedirects = followRedirects
+		// HttpURLConnection would turn a POST into a GET without a body,
+		// or fail because a streamed body can't be sent again.
+		con.instanceFollowRedirects = false
 		writer?.invoke(con)
 		val code = con.responseCode
 		if (code == -1) {
-			return Response(null, null)
+			return Response(null, null) to null
+		}
+		if (followRedirects) {
+			redirectTarget(target, code, con.getHeaderField("Location"))?.let {
+				return Response(code, null) to it
+			}
 		}
 		val body = try {
 			when {
@@ -161,11 +303,28 @@ private fun request(
 		} catch (e: IOException) {
 			e.message
 		}
-		Response(code, body)
+		Response(code, body) to null
 	} catch (e: IOException) {
-		Response(null, e.message)
+		Response(null, e.message) to null
 	} finally {
 		con?.disconnect()
+	}
+}
+
+internal fun redirectTarget(from: URL, code: Int, location: String?): String? {
+	if (location.isNullOrEmpty() || code !in redirectCodes) {
+		return null
+	}
+	val to = try {
+		URL(from, location)
+	} catch (_: MalformedURLException) {
+		return null
+	}
+	// Never downgrade to an unencrypted connection.
+	return when (to.protocol) {
+		"https" -> to.toString()
+		"http" -> to.toString().takeIf { from.protocol == "http" }
+		else -> null
 	}
 }
 

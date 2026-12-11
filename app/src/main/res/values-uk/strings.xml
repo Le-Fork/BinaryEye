@@ -224,6 +224,8 @@
 	<string name="send_type_post_form">POST application/x-www-form-urlencoded</string>
 	<string name="send_type_post_json">POST application/json</string>
 	<string name="send_type_external_browser">Відкрити у зовнішньому браузері</string>
+	<string name="send_type_post_multipart_image">POST multipart/form-data із зображенням з камери</string>
+	<string name="send_type_post_multipart_small_image">POST multipart/form-data зі зменшеним зображенням з камери</string>
 	<string name="test_url">Перевірити URL</string>
 	<string name="send_scan_bluetooth">Пересилати сканування через Bluetooth</string>
 	<string name="send_scan_bluetooth_summary">Увімкнути пересилання сканованих даних на вказаний хост Bluetooth.</string>
@@ -497,6 +499,7 @@
 	<string name="url_warning_title">Перевірте це посилання перед відкриттям</string>
 	<string name="url_warning_international_domain">Домен містить міжнародні символи, які можуть імітувати інший домен: %1$s</string>
 	<string name="url_warning_user_info">Частина перед @ не є доменом. Справжній домен: %1$s</string>
+	<string name="url_warning_backslash">Зворотна скісна риска передчасно обриває домен. Справжній домен: %1$s</string>
 	<string name="url_warning_ip_address">Посилання вказує на IP-адресу замість домену: %1$s</string>
 	<string name="url_warning_shortener">Сервіс скорочення посилань приховує справжню адресу</string>
 	<string name="url_warning_insecure">З\'єднання не зашифроване</string>
@@ -526,4 +529,6 @@
 	<string name="copy_hex">Копіювати hex</string>
 	<string name="error_incomplete_byte">Неповний байт</string>
 	<string name="section_hex_dump_editable">Шістнадцятковий дамп (редагований)</string>
+	<string name="send_scan_image_failed">Не вдалося закодувати зображення з камери. Сканування не переслано.</string>
+	<string name="profile_import_forward_images">З кожним скануванням камерою також надсилається зображення з камери.</string>
 </resources>

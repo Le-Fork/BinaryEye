@@ -216,6 +216,8 @@
 	<string name="send_type_post_form">POST application/x-www-form-urlencoded</string>
 	<string name="send_type_post_json">POST application/json</string>
 	<string name="send_type_external_browser">Отваряне във външен браузър</string>
+	<string name="send_type_post_multipart_image">POST multipart/form-data с изображение от камерата</string>
+	<string name="send_type_post_multipart_small_image">POST multipart/form-data с намалено изображение от камерата</string>
 	<string name="test_url">Тествайте URL(Линка)</string>
 	<string name="send_scan_bluetooth">Препращане на сканиранията с Bluetooth</string>
 	<string name="send_scan_bluetooth_summary">Активиране на препращане на сканирания към даден Bluetooth хост.</string>
@@ -487,6 +489,7 @@
 	<string name="url_warning_title">Проверете тази връзка, преди да я отворите</string>
 	<string name="url_warning_international_domain">Домейнът съдържа международни знаци, които могат да имитират друг домейн: %1$s</string>
 	<string name="url_warning_user_info">Частта преди @ не е домейнът. Истинският домейн е: %1$s</string>
+	<string name="url_warning_backslash">Обратна наклонена черта прекъсва домейна по-рано. Истинският домейн е: %1$s</string>
 	<string name="url_warning_ip_address">Връзката сочи към IP адрес вместо към домейн: %1$s</string>
 	<string name="url_warning_shortener">Услуга за съкращаване на URL адреси скрива истинската цел</string>
 	<string name="url_warning_insecure">Връзката не е шифрована</string>
@@ -516,4 +519,6 @@
 	<string name="copy_hex">Копиране като hex</string>
 	<string name="error_incomplete_byte">Непълен байт</string>
 	<string name="section_hex_dump_editable">Шестнадесетичен изглед (редактируем)</string>
+	<string name="send_scan_image_failed">Изображението от камерата не може да бъде кодирано. Сканирането не беше препратено.</string>
+	<string name="profile_import_forward_images">С всяко сканиране с камерата се изпраща и изображение от камерата.</string>
 </resources>
