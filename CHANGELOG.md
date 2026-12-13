@@ -1,5 +1,12 @@
 # Change Log
 
+## 1.77.1
+* Fix forwarding into external browser to open immediately again
+* Fix crash when a pattern is mistaken for a barcode
+* Show in the toolbar where a scan is returned to
+* Add a page with open source licenses
+* Update ZXingCpp and Italian translation
+
 ## 1.77.0
 * Add forms to create Wi-Fi, contact, event, payment and other barcodes
 * Warn about deceptive links

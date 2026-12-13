@@ -8,6 +8,7 @@ import android.graphics.Matrix
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
+import android.text.TextUtils
 import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
@@ -16,9 +17,11 @@ import android.view.ViewConfiguration
 import android.widget.EditText
 import android.widget.SeekBar
 import android.widget.Spinner
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.Toolbar
 import androidx.camera.core.Camera
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
@@ -34,6 +37,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.core.view.children
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -75,6 +79,7 @@ import de.markusfisch.android.binaryeye.net.ContinuousScanSession
 import de.markusfisch.android.binaryeye.net.isContinuousScanDeeplink
 import de.markusfisch.android.binaryeye.net.isHttpCallback
 import de.markusfisch.android.binaryeye.net.isScanDeeplink
+import de.markusfisch.android.binaryeye.net.returnTargetLabel
 import de.markusfisch.android.binaryeye.net.scanImageMaxSize
 import de.markusfisch.android.binaryeye.net.sendAsync
 import de.markusfisch.android.binaryeye.net.shouldSendScanImage
@@ -88,6 +93,7 @@ import de.markusfisch.android.binaryeye.view.setPaddingFromWindowInsets
 import de.markusfisch.android.binaryeye.widget.DetectorView
 import de.markusfisch.android.binaryeye.widget.toast
 import de.markusfisch.android.binaryeye.zxingcpp.migrateBarcodeFormatName
+import de.markusfisch.android.binaryeye.zxingcpp.readOrNull
 import de.markusfisch.android.zxingcpp.ZxingCpp
 import de.markusfisch.android.zxingcpp.ZxingCpp.BarcodeFormat
 import de.markusfisch.android.zxingcpp.ZxingCpp.Binarizer
@@ -432,6 +438,29 @@ class CameraActivity : AppCompatActivity() {
 		if (wasContinuous && !continuousScan) {
 			bulkMode = prefs.bulkMode
 		}
+		// In continuous mode, scans aren't sent to the return URL.
+		showReturnTarget(
+			returnUrlTemplate?.takeUnless { continuousScan }
+				?.let(::returnTargetLabel)
+		)
+	}
+
+	private fun showReturnTarget(label: String?) {
+		supportActionBar?.subtitle = label
+		if (label == null) {
+			return
+		}
+		// Toolbar doesn't give access to its subtitle view.
+		val view = findViewById<Toolbar>(R.id.toolbar).children
+			.filterIsInstance<TextView>()
+			.lastOrNull { it.text.toString() == label } ?: return
+		// The end of a host name tells who owns it.
+		view.ellipsize = TextUtils.TruncateAt.START
+		val size = view.textSize.toInt()
+		val icon = ContextCompat.getDrawable(this, R.drawable.ic_action_forward)
+		icon?.setBounds(0, 0, size, size)
+		view.compoundDrawablePadding = size / 4
+		view.setCompoundDrawablesRelative(icon, null, null, null)
 	}
 
 	private fun finishContinuousScan() {
@@ -1028,29 +1057,32 @@ class CameraActivity : AppCompatActivity() {
 			val frameMapping = getFrameMapping(frameMetrics) ?: return
 			useLocalAverage = useLocalAverage xor true
 			val yPlane = image.planes[0]
-			val results = ZxingCpp.readYBuffer(
-				yPlane.buffer,
-				yPlane.rowStride,
-				frameMapping.frameRoi,
-				frameMetrics.orientation,
-				readerOptions.apply {
-					binarizer = if (useLocalAverage) {
-						Binarizer.LOCAL_AVERAGE
-					} else {
-						Binarizer.GLOBAL_HISTOGRAM
-					}
-					formats = formatsToRead
-					tryHarder = prefs.tryHarder
-					tryRotate = prefs.autoRotate
-					// Stopping at the first code is faster, so only ask
-					// for more if the first one may be rejected.
-					maxNumberOfSymbols = if (mayRejectResults()) {
-						MAX_SYMBOLS_PER_FRAME
-					} else {
-						1
-					}
+			val options = readerOptions.apply {
+				binarizer = if (useLocalAverage) {
+					Binarizer.LOCAL_AVERAGE
+				} else {
+					Binarizer.GLOBAL_HISTOGRAM
 				}
-			).orEmpty()
+				formats = formatsToRead
+				tryHarder = prefs.tryHarder
+				tryRotate = prefs.autoRotate
+				// Stopping at the first code is faster, so only ask
+				// for more if the first one may be rejected.
+				maxNumberOfSymbols = if (mayRejectResults()) {
+					MAX_SYMBOLS_PER_FRAME
+				} else {
+					1
+				}
+			}
+			val results = readOrNull {
+				ZxingCpp.readYBuffer(
+					yPlane.buffer,
+					yPlane.rowStride,
+					frameMapping.frameRoi,
+					frameMetrics.orientation,
+					options
+				)
+			}.orEmpty()
 			if (results.isNotEmpty()) {
 				val term = searchTerm
 				val scanImage = if (shouldSendScanImage() && activeSequence == null &&
@@ -1109,7 +1141,12 @@ class CameraActivity : AppCompatActivity() {
 			}
 		}
 		mismatch?.let { result ->
-			if (ignoreMismatch?.matches(result.scanText, result.format.name, result.rawBytes) != true) {
+			if (ignoreMismatch?.matches(
+					result.scanText,
+					result.format.name,
+					result.rawBytes
+				) != true
+			) {
 				ignoreMismatch = result.scanContent()
 				errorFeedback()
 				toast(R.string.does_not_match_search_term)
@@ -1518,12 +1555,16 @@ internal fun FragmentActivity.showResult(
 	) {
 		scan.id = db.insertScan(scan)
 	}
+	var openedInBrowser = false
 	val image = scanImage.takeIf { shouldSendScanImage() }
 	if (image?.isFailure == true) {
 		errorFeedback()
 		toast(R.string.send_scan_image_failed)
 	} else if (prefs.sendScanActive && prefs.sendScanUrl.isNotEmpty()) {
-		sendAsync(scan, image = image?.getOrNull()) { code, body ->
+		openedInBrowser = sendAsync(
+			scan,
+			image = image?.getOrNull()
+		) { code, body ->
 			if (code == null || code < 200 || code > 299) {
 				errorFeedback()
 			}
@@ -1564,6 +1605,10 @@ internal fun FragmentActivity.showResult(
 		!bulkMode &&
 		sendToKdeConnect(scan)
 	) {
+		return
+	}
+	// Don't cover the browser with another activity.
+	if (openedInBrowser) {
 		return
 	}
 	if (runAutomatedActions(scan)) {
