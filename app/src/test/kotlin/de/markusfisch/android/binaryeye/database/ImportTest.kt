@@ -128,6 +128,7 @@ class ImportTest {
 
 	@Test
 	fun skipsScansThatUsersChangedSinceTheBackup() {
+		val newLabel = "Renamed"
 		val scan = textScans.first()
 		assertEquals(1, db.importScans(listOf(scan)))
 		val backup = snapshot()
@@ -135,7 +136,7 @@ class ImportTest {
 		assertEquals(
 			1,
 			db.importScans(
-				listOf(scan.copy(label = "Renamed", pinned = !scan.pinned, quantity = 3))
+				listOf(scan.copy(label = newLabel, pinned = !scan.pinned, quantity = 3))
 			)
 		)
 
@@ -143,7 +144,7 @@ class ImportTest {
 
 		assertEquals(0, result?.imported)
 		assertEquals(1, result?.skipped)
-		assertEquals("Renamed", storedScans().single().label)
+		assertEquals(newLabel, storedScans().single().label)
 	}
 
 	@Test
@@ -330,14 +331,13 @@ class ImportTest {
 	}
 
 	// Everything an export keeps; ids and derived values differ.
-	// Database.getScan() reads NULL columns as "".
 	private fun List<Scan>.keys() = map {
 		listOf(
 			it.dateTime, it.text, it.raw?.toHexString(), it.format,
-			it.label.orEmpty(), it.pinned, it.quantity, it.errorCorrectionLevel.orEmpty(),
-			it.version.orEmpty(), it.sequenceSize, it.sequenceIndex,
-			it.sequenceId, it.country.orEmpty(), it.addOn.orEmpty(),
-			it.price.orEmpty(), it.issueNumber.orEmpty()
+			it.label, it.pinned, it.quantity, it.errorCorrectionLevel,
+			it.version, it.sequenceSize, it.sequenceIndex,
+			it.sequenceId, it.country, it.addOn,
+			it.price, it.issueNumber
 		)
 	}.sortedBy { it[0] as String }
 }

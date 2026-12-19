@@ -46,6 +46,7 @@ import de.markusfisch.android.binaryeye.content.ParsedContentType
 import de.markusfisch.android.binaryeye.content.ReplayScans
 import de.markusfisch.android.binaryeye.content.UrlCheck
 import de.markusfisch.android.binaryeye.content.UrlWarning
+import de.markusfisch.android.binaryeye.content.addField
 import de.markusfisch.android.binaryeye.content.checkUrl
 import de.markusfisch.android.binaryeye.content.copyToClipboard
 import de.markusfisch.android.binaryeye.content.openUrl
@@ -55,6 +56,7 @@ import de.markusfisch.android.binaryeye.content.shareText
 import de.markusfisch.android.binaryeye.content.toBarcode
 import de.markusfisch.android.binaryeye.content.toErrorCorrectionInt
 import de.markusfisch.android.binaryeye.database.Scan
+import de.markusfisch.android.binaryeye.database.contentBytes
 import de.markusfisch.android.binaryeye.database.toBundle
 import de.markusfisch.android.binaryeye.database.toScan
 import de.markusfisch.android.binaryeye.io.askForFileName
@@ -63,7 +65,6 @@ import de.markusfisch.android.binaryeye.io.writeExternalFile
 import de.markusfisch.android.binaryeye.net.createEncodeDeeplink
 import de.markusfisch.android.binaryeye.os.showWhenLocked
 import de.markusfisch.android.binaryeye.text.toTextOrNull
-import de.markusfisch.android.binaryeye.text.trimTrailingNuls
 import de.markusfisch.android.binaryeye.view.hideSoftKeyboard
 import de.markusfisch.android.binaryeye.view.setPaddingFromWindowInsets
 import de.markusfisch.android.binaryeye.widget.HexEditorView
@@ -117,6 +118,7 @@ class DecodeActivity : AbstractBaseActivity() {
 
 	private var closeAutomatically = false
 	private var action = ActionRegistry.DEFAULT_ACTION
+	private var actionExecuted = false
 	private var isBinary = false
 	private var originalBytes: ByteArray = ByteArray(0)
 
@@ -145,7 +147,7 @@ class DecodeActivity : AbstractBaseActivity() {
 					when (status) {
 						Settings.ADD_WIFI_RESULT_SUCCESS -> {
 							toast(R.string.wifi_added)
-							maybeBackOrFinish()
+							maybeFinish()
 						}
 
 						Settings.ADD_WIFI_RESULT_ALREADY_EXISTS -> Unit
@@ -186,6 +188,9 @@ class DecodeActivity : AbstractBaseActivity() {
 
 		labelHeadlineView = findViewById(R.id.label_headline)
 		contentView = findViewById(R.id.content)
+		// The edited bytes are restored below. Android would restore
+		// the text only, which is a folded preview for binary content.
+		contentView.isSaveEnabled = false
 		contentHeadlineView = findViewById(R.id.content_headline)
 		characterCountView = findViewById(R.id.character_count)
 		dataHeadlineView = findViewById(R.id.data_headline)
@@ -238,11 +243,29 @@ class DecodeActivity : AbstractBaseActivity() {
 		findViewById<View>(R.id.inset_layout).setPaddingFromWindowInsets(bottom = false)
 		findViewById<View>(R.id.scroll_view).setPaddingFromWindowInsets()
 
-		initContentAndFab(justScanned)
+		// Open the content only once, not again when the screen is
+		// recreated, for example after rotating the device.
+		initContentAndFab(justScanned && state == null)
 		updateViewsAndFab(scan.text, originalBytes)
+		state?.getByteArray(CURRENT_BYTES)?.let { bytes ->
+			if (!bytes.contentEquals(originalBytes)) {
+				// Don't classify the bytes again, because edited text
+				// may contain control characters, like the GS separators
+				// of GS1 codes, that toTextOrNull() doesn't accept.
+				showContent(bytes, state.getString(CURRENT_TEXT))
+			}
+		}
 		// The icon only changes with the action, so set the first one.
 		if (!isBinary) {
 			fab.setImageResource(action.iconResId)
+		}
+	}
+
+	override fun onSaveInstanceState(outState: Bundle) {
+		super.onSaveInstanceState(outState)
+		outState.putByteArray(CURRENT_BYTES, currentBytes)
+		if (!isBinary) {
+			outState.putString(CURRENT_TEXT, content)
 		}
 	}
 
@@ -269,8 +292,8 @@ class DecodeActivity : AbstractBaseActivity() {
 				label = newLabel
 			}
 		}
-		if (action.executed) {
-			maybeBackOrFinish()
+		if (actionExecuted) {
+			maybeFinish()
 		}
 	}
 
@@ -283,9 +306,12 @@ class DecodeActivity : AbstractBaseActivity() {
 		}
 	}
 
-	private fun initContentAndFab(justScanned: Boolean) {
+	private fun initContentAndFab(mayOpenImmediately: Boolean) {
 		hexView.onBytesChanged = { bytes -> onHexChanged(bytes) }
 		fab.setOnClickListener {
+			if (!hasCompleteBytes()) {
+				return@setOnClickListener
+			}
 			if (isBinary) {
 				askForFileNameAndSave(currentBytes)
 			} else {
@@ -326,7 +352,7 @@ class DecodeActivity : AbstractBaseActivity() {
 		}
 		syncing = false
 		if (!isBinary) {
-			if (justScanned && prefs.openImmediately &&
+			if (mayOpenImmediately && prefs.openImmediately &&
 				checkUrl(content)?.warnings?.any {
 					it.blocksOpeningImmediately
 				} != true
@@ -339,13 +365,18 @@ class DecodeActivity : AbstractBaseActivity() {
 
 	// Bytes from the hex editor may or may not be text.
 	private fun onHexChanged(bytes: ByteArray) {
-		currentBytes = bytes
 		// Restore the original classification for the original bytes.
 		val text = if (bytes.contentEquals(originalBytes)) {
 			scan.text.ifEmpty { null }
 		} else {
 			bytes.toTextOrNull()
 		}
+		showContent(bytes, text)
+	}
+
+	// Shows the bytes as text, or as binary content if text is null.
+	private fun showContent(bytes: ByteArray, text: String?) {
+		currentBytes = bytes
 		setBinary(text == null)
 		syncing = true
 		contentView.setText(text ?: String(bytes).foldNonAlNum())
@@ -383,7 +414,7 @@ class DecodeActivity : AbstractBaseActivity() {
 
 	private fun updateViewsAndFab(text: String, bytes: ByteArray? = null) {
 		val b = bytes ?: text.toByteArray()
-		resolveActionAndUpdateFab(b)
+		resolveActionAndUpdateFab(contentBytes(text, b))
 		updateViews(text, b)
 	}
 
@@ -392,9 +423,8 @@ class DecodeActivity : AbstractBaseActivity() {
 			getString(R.string.save_as_file_name)
 		} else {
 			val prevAction = action
-			val content = bytes.trimTrailingNuls()
-			if (!prevAction.canExecuteOn(content, format)) {
-				action = ActionRegistry.getAction(content, format)
+			if (!prevAction.canExecuteOn(bytes, format)) {
+				action = ActionRegistry.getAction(bytes, format)
 			}
 			if (prevAction !== action) {
 				fab.setImageResource(action.iconResId)
@@ -575,19 +605,13 @@ class DecodeActivity : AbstractBaseActivity() {
 		isEditing: Boolean
 	) {
 		val items = mutableListOf<Field>()
-		val parsedData = parseData(
-			this@DecodeActivity,
-			text,
-			if (isBinary) bytes else bytes.trimTrailingNuls(),
-			format,
-			action
-		)
+		val parsedData = parseData(this@DecodeActivity, text, bytes, format, action)
 		items.addAll(parsedData.fields)
 		when (prefs.showChecksum) {
 			"CRC4" -> items.addField(R.string.crc4, String.format("%X", crc4(bytes)))
-			"MD5" -> items.addField(R.string.md5, bytes.md5().toHexString().fold())
-			"SHA1" -> items.addField(R.string.sha1, bytes.sha1().toHexString().fold())
-			"SHA256" -> items.addField(R.string.sha256, bytes.sha256().toHexString().fold())
+			"MD5" -> items.addField(R.string.md5, bytes.digest("MD5"))
+			"SHA1" -> items.addField(R.string.sha1, bytes.digest("SHA-1"))
+			"SHA256" -> items.addField(R.string.sha256, bytes.digest("SHA-256"))
 		}
 		if (parsedData.type != ParsedContentType.UNKNOWN) {
 			items.add(
@@ -655,11 +679,7 @@ class DecodeActivity : AbstractBaseActivity() {
 				val text = item.value
 				val tr = TableRow(ctx)
 				val keyView = TextView(ctx).apply {
-					when (val key = item.key) {
-						is Int -> setText(key)
-						is String -> this.text = key
-						else -> this.text = key.toString()
-					}
+					setKey(item.key)
 				}
 				val valueView = TextView(ctx).apply {
 					setPadding(spaceBetween, 0, 0, 0)
@@ -733,11 +753,7 @@ class DecodeActivity : AbstractBaseActivity() {
 					this,
 					R.style.SecondaryText
 				)
-				when (val key = item.key) {
-					is Int -> setText(key)
-					is String -> this.text = key
-					else -> this.text = key.toString()
-				}
+				setKey(item.key)
 			}
 
 			val valueView = TextView(ctx).apply {
@@ -783,34 +799,37 @@ class DecodeActivity : AbstractBaseActivity() {
 	}
 
 	override fun onOptionsItemSelected(item: MenuItem): Boolean {
+		if (item.itemId in contentMenuItems && !hasCompleteBytes()) {
+			return true
+		}
 		return when (item.itemId) {
 			R.id.copy_password -> {
 				copyPasswordToClipboard()
-				maybeBackOrFinish()
+				maybeFinish()
 				true
 			}
 
 			R.id.copy_to_clipboard -> {
 				copyToClipboard(textOrHex())
-				maybeBackOrFinish()
+				maybeFinish()
 				true
 			}
 
 			R.id.copy_hex -> {
 				copyToClipboard(formatHexDigits(currentBytes.toHexDigits()).replace('\n', ' '))
-				maybeBackOrFinish()
+				maybeFinish()
 				true
 			}
 
 			R.id.copy_as_deeplink -> {
 				copyToClipboard(deeplinkToCopy())
-				maybeBackOrFinish()
+				maybeFinish()
 				true
 			}
 
 			R.id.share -> {
 				shareText(textOrHex())
-				maybeBackOrFinish()
+				maybeFinish()
 				true
 			}
 
@@ -822,7 +841,7 @@ class DecodeActivity : AbstractBaseActivity() {
 				}
 				scope.launch {
 					shareAsFile(data, name)
-					maybeBackOrFinish()
+					maybeFinish()
 				}
 				true
 			}
@@ -847,12 +866,21 @@ class DecodeActivity : AbstractBaseActivity() {
 		}
 	}
 
+	// Don't use the last complete bytes while the hex dump shows others.
+	private fun hasCompleteBytes(): Boolean {
+		if (hexView.isComplete) {
+			return true
+		}
+		toast(R.string.error_incomplete_byte)
+		return false
+	}
+
 	private fun askToRemoveScan(id: Long) {
 		MaterialAlertDialogBuilder(this)
 			.setMessage(R.string.really_remove_scan)
 			.setPositiveButton(android.R.string.ok) { _, _ ->
 				db.removeScan(id)
-				backOrFinish()
+				finish()
 			}
 			.setNegativeButton(android.R.string.cancel) { _, _ ->
 			}
@@ -872,11 +900,8 @@ class DecodeActivity : AbstractBaseActivity() {
 	}
 
 	private fun copyPasswordToClipboard() {
-		val ac = action
-		if (ac is WifiAction) {
-			ac.password?.let { password ->
-				copyToClipboard(password, isSensitive = true)
-			}
+		WifiAction.getPassword(content)?.let { password ->
+			copyToClipboard(password, isSensitive = true)
 		}
 	}
 
@@ -888,14 +913,10 @@ class DecodeActivity : AbstractBaseActivity() {
 		}
 	}
 
-	private fun maybeBackOrFinish() {
+	private fun maybeFinish() {
 		if (closeAutomatically) {
-			backOrFinish()
+			finish()
 		}
-	}
-
-	private fun backOrFinish() {
-		finish()
 	}
 
 	private fun executeAction(str: String) {
@@ -909,7 +930,11 @@ class DecodeActivity : AbstractBaseActivity() {
 			return
 		}
 		scope.launch {
-			action.execute(this@DecodeActivity, str.toByteArray(), format)
+			actionExecuted = action.execute(
+				this@DecodeActivity,
+				str.toByteArray(),
+				format
+			)
 		}
 	}
 
@@ -975,6 +1000,19 @@ class DecodeActivity : AbstractBaseActivity() {
 		private const val OPEN_DOCUMENT = 1
 		private const val SCHEME_FILE = "file://"
 		private const val SHOW_WHEN_LOCKED = "show_when_locked"
+		private const val CURRENT_BYTES = "current_bytes"
+		private const val CURRENT_TEXT = "current_text"
+
+		// Menu items that use the content.
+		private val contentMenuItems = setOf(
+			R.id.copy_password,
+			R.id.copy_to_clipboard,
+			R.id.copy_hex,
+			R.id.copy_as_deeplink,
+			R.id.share,
+			R.id.share_file,
+			R.id.create
+		)
 
 		fun newIntent(
 			context: Context,
@@ -996,12 +1034,12 @@ class DecodeActivity : AbstractBaseActivity() {
 	}
 }
 
-private fun MutableList<Field>.addField(
-	key: Any,
-	value: CharSequence?,
-	link: String? = null
-) {
-	add(Field(key, value, link))
+// A key is either a string resource or text.
+private fun TextView.setKey(key: Any) {
+	when (key) {
+		is Int -> setText(key)
+		else -> text = key.toString()
+	}
 }
 
 private inline fun <T : View> T.showIf(
@@ -1047,26 +1085,8 @@ private fun crc4(input: ByteArray): Int {
 	return crc
 }
 
-private fun ByteArray.md5(): ByteArray = MessageDigest.getInstance(
-	"MD5"
-).run {
-	update(this@md5)
-	digest()
-}
-
-private fun ByteArray.sha1(): ByteArray = MessageDigest.getInstance(
-	"SHA-1"
-).run {
-	update(this@sha1)
-	digest()
-}
-
-private fun ByteArray.sha256(): ByteArray = MessageDigest.getInstance(
-	"SHA-256"
-).run {
-	update(this@sha256)
-	digest()
-}
+private fun ByteArray.digest(algorithm: String): CharSequence =
+	MessageDigest.getInstance(algorithm).digest(this).toHexString().fold()
 
 private fun String.fold(): CharSequence {
 	val l = length

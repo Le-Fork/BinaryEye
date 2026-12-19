@@ -15,6 +15,7 @@ import de.markusfisch.android.binaryeye.automation.AutomatedAction.Companion.toJ
 import de.markusfisch.android.binaryeye.net.isHttpCallback
 import de.markusfisch.android.binaryeye.net.isImageSendType
 import de.markusfisch.android.binaryeye.zxingcpp.migrateBarcodeFormatName
+import de.markusfisch.android.binaryeye.zxingcpp.toBarcodeFormatOrNull
 import de.markusfisch.android.zxingcpp.ZxingCpp.BarcodeFormat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -519,12 +520,9 @@ class Preferences {
 				if (formatsArray != null) {
 					val formats = mutableSetOf<String>()
 					for (i in 0 until formatsArray.length()) {
-						val format = formatsArray.getString(i)
-							.migrateBarcodeFormatName()
-						try {
-							formats.add(BarcodeFormat.valueOf(format).name)
-						} catch (_: IllegalArgumentException) {
-							// Ignore unknown formats.
+						// Ignore unknown formats.
+						formatsArray.getString(i).toBarcodeFormatOrNull()?.let {
+							formats.add(it.name)
 						}
 					}
 					if (formats.isNotEmpty()) {
@@ -604,6 +602,10 @@ class Preferences {
 		return true
 	}
 
+	// Settings missing from a profile keep the values of the profile
+	// that was loaded before, and the setters store them. This is on
+	// purpose: a new profile starts as a copy of the current one. Only
+	// settings that open, forward or keep content use defaults instead.
 	fun update() {
 		val defaults = Preferences()
 		preferences.getStringSet(BARCODE_FORMATS, barcodeFormats)?.let {

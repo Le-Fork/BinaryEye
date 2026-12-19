@@ -14,6 +14,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
+private const val IGNORE_CONSECUTIVE = "ignore_consecutive_duplicates"
+private const val IGNORE_ANY = "ignore_any_duplicates"
+
 @RunWith(RobolectricTestRunner::class)
 class QuantityTest {
 	private fun scan(text: String) = Scan(
@@ -25,16 +28,17 @@ class QuantityTest {
 
 	@After
 	fun reset() {
-		prefs.ignoreDuplicatesName = "ignore_consecutive_duplicates"
+		prefs.ignoreDuplicatesName = IGNORE_CONSECUTIVE
 	}
 
 	@Test
 	fun countsDuplicates() {
+		val ean = "4006381333931"
 		prefs.ignoreDuplicatesName = "count_duplicates"
-		val first = db.insertScan(scan("4006381333931"))
+		val first = db.insertScan(scan(ean))
 		val other = db.insertScan(scan("96385074"))
-		assertEquals(first, db.insertScan(scan("4006381333931")))
-		assertEquals(first, db.insertScan(scan("4006381333931")))
+		assertEquals(first, db.insertScan(scan(ean)))
+		assertEquals(first, db.insertScan(scan(ean)))
 		assertNotEquals(first, other)
 		assertEquals(3, db.getScan(first)?.quantity)
 		assertEquals(3, db.getQuantity(first))
@@ -42,11 +46,25 @@ class QuantityTest {
 		db.getScans().use { assertEquals(2, it.count) }
 	}
 
+	// Text with trailing NUL bytes is the same text, see scanText().
+	@Test
+	fun ignoresRawBytesOfTextForAllModes() {
+		val text = "foo"
+		val withNul = Scan(text, "$text\u0000".toByteArray(), BarcodeFormat.QRCode)
+		val withoutNul = withNul.copy(raw = text.toByteArray())
+		for (mode in listOf(IGNORE_CONSECUTIVE, IGNORE_ANY)) {
+			prefs.ignoreDuplicatesName = mode
+			val id = db.insertScan(withNul)
+			assertEquals(id, db.insertScan(withoutNul))
+		}
+	}
+
 	@Test
 	fun keepsQuantityOneForOtherModes() {
-		prefs.ignoreDuplicatesName = "ignore_any_duplicates"
-		val id = db.insertScan(scan("4006381333931"))
-		assertEquals(id, db.insertScan(scan("4006381333931")))
+		val ean = "4006381333931"
+		prefs.ignoreDuplicatesName = IGNORE_ANY
+		val id = db.insertScan(scan(ean))
+		assertEquals(id, db.insertScan(scan(ean)))
 		assertEquals(1, db.getScan(id)?.quantity)
 	}
 }

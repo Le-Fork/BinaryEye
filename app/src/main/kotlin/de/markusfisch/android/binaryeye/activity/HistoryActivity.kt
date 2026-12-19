@@ -291,7 +291,8 @@ class HistoryActivity : AbstractBaseActivity() {
 	}
 
 	private fun update(query: String? = null) {
-		query?.let { filter = it }
+		// An empty search shows all scans, so it's no filter.
+		query?.let { filter = it.ifEmpty { null } }
 		val currentFilter = filter
 		updateJob?.cancel()
 		updateJob = scope.launch {
@@ -323,6 +324,9 @@ class HistoryActivity : AbstractBaseActivity() {
 		enableMenuItems(hasScans)
 		fab.visibility = if (hasScans) View.VISIBLE else View.GONE
 
+		// Keep the selection when the list is reloaded, for example when
+		// the user comes back from another app.
+		val selectedIds = scansAdapter?.getSelectedIds()?.toSet().orEmpty()
 		scansAdapter?.changeCursor(null)
 		scansAdapter = ScansAdapter(this, cursor) { id, pinned ->
 			if (actionMode == null) {
@@ -332,6 +336,10 @@ class HistoryActivity : AbstractBaseActivity() {
 						update()
 					}
 				}
+			}
+		}.apply {
+			if (actionMode != null) {
+				select(selectedIds)
 			}
 		}
 		listView.adapter = scansAdapter
@@ -553,24 +561,36 @@ class HistoryActivity : AbstractBaseActivity() {
 	}
 
 	private fun Context.pickListSeparatorAndShare(asFile: Boolean) {
+		// Take the selection now, as it may change while the dialog is
+		// open. Without a selection, share what the list shows, but
+		// never everything because the selection got lost.
+		val selectedIds = scansAdapter?.getSelectedIds().orEmpty()
+		if (actionMode != null && selectedIds.isEmpty()) {
+			return
+		}
+		val query = filter
 		val separators = resources.getStringArray(
 			R.array.list_separators_values
 		)
 		MaterialAlertDialogBuilder(this)
 			.setTitle(R.string.pick_list_separator)
 			.setItems(R.array.list_separators_names) { _, which ->
-				shareScans(separators[which], asFile)
+				shareScans(separators[which], asFile, selectedIds, query)
 			}
 			.show()
 	}
 
-	private fun shareScans(format: String, asFile: Boolean) = scope.launch {
+	private fun shareScans(
+		format: String,
+		asFile: Boolean,
+		selectedIds: List<Long>,
+		query: String?
+	) = scope.launch {
 		progressView.useVisibility {
-			val selectedIds = scansAdapter?.getSelectedIds()
-			if (selectedIds?.isNotEmpty() == true) {
+			if (selectedIds.isNotEmpty()) {
 				db.getScansDetailed(selectedIds.toLongArray())
 			} else {
-				db.getScansDetailed(filter)
+				db.getScansDetailed(query)
 			}.use { cursor ->
 				val details = format.split(":")
 				when (details[0]) {

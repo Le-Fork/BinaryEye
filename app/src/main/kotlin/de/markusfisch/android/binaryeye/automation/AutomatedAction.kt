@@ -3,6 +3,7 @@ package de.markusfisch.android.binaryeye.automation
 import android.net.Uri
 import de.markusfisch.android.binaryeye.database.Scan
 import de.markusfisch.android.binaryeye.net.urlEncode
+import de.markusfisch.android.binaryeye.text.toRegexOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -19,12 +20,11 @@ data class AutomatedAction(
 		Intent, CustomIntent
 	}
 
-	fun matches(content: String, format: String): Boolean = try {
+	private val compiledRegex: Regex? by lazy { pattern.toRegexOrNull() }
+
+	fun matches(content: String, format: String): Boolean =
 		(this.format == null || this.format == format) &&
-				Regex(pattern).matches(content)
-	} catch (_: Exception) {
-		false
-	}
+				compiledRegex?.matches(content) == true
 
 	fun toJson(): JSONObject = JSONObject().apply {
 		put(KEY_PATTERN, pattern)
@@ -94,15 +94,24 @@ data class AutomatedAction(
 	}
 }
 
-fun String.buildUrl(scan: Scan) = buildTemplate(scan) { it.urlEncode() }
+fun String.buildUrl(
+	scan: Scan,
+	text: String = scan.text
+) = buildTemplate(scan, text) { it.urlEncode() }
 
-internal fun String.buildIntentUri(scan: Scan) = buildTemplate(scan) { Uri.encode(it) }
+internal fun String.buildIntentUri(scan: Scan) =
+	buildTemplate(scan, scan.text) { Uri.encode(it) }
 
-private fun String.buildTemplate(scan: Scan, encode: (String) -> String): String {
-	val text = scan.text
+private fun String.buildTemplate(
+	scan: Scan,
+	text: String,
+	encode: (String) -> String
+): String {
 	val raw = scan.raw ?: text.toByteArray()
 	return this
 		.replace("{RESULT}", encode(text))
 		.replace("{RESULT_BYTES}", raw.toHexString())
 		.replace("{FORMAT}", encode(scan.format.name))
+		// And support {CODE} from the old ZXing app, too.
+		.replace("{CODE}", encode(text))
 }

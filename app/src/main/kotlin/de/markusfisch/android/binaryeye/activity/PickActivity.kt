@@ -29,6 +29,7 @@ import de.markusfisch.android.binaryeye.content.getContentPreview
 import de.markusfisch.android.binaryeye.content.parseData
 import de.markusfisch.android.binaryeye.database.Scan
 import de.markusfisch.android.binaryeye.database.contentBytes
+import de.markusfisch.android.binaryeye.database.resultText
 import de.markusfisch.android.binaryeye.database.toScan
 import de.markusfisch.android.binaryeye.fragment.withLocalNetworkPermission
 import de.markusfisch.android.binaryeye.graphics.ImportedImage
@@ -36,6 +37,7 @@ import de.markusfisch.android.binaryeye.graphics.crop
 import de.markusfisch.android.binaryeye.graphics.mapPosition
 import de.markusfisch.android.binaryeye.graphics.openImageUri
 import de.markusfisch.android.binaryeye.media.releaseToneGenerators
+import de.markusfisch.android.binaryeye.net.isExternalBrowserSendType
 import de.markusfisch.android.binaryeye.view.colorSystemAndToolBars
 import de.markusfisch.android.binaryeye.view.initBars
 import de.markusfisch.android.binaryeye.view.scanFeedback
@@ -490,7 +492,7 @@ class PickActivity : AppCompatActivity() {
 			.setTitle(R.string.pick_code_to_scan)
 			.setItems(
 				f.results.map {
-					"${it.format.name.prettifyFormatName()}: ${it.text.take(64)}"
+					"${it.format.name.prettifyFormatName()}: ${it.resultText.take(64)}"
 				}.toTypedArray()
 			) { _, which ->
 				f.selected = which
@@ -504,7 +506,8 @@ class PickActivity : AppCompatActivity() {
 		// Keep this activity alive while permission is requested, so the
 		// pending scan can be forwarded before finishing.
 		if (prefs.sendScanActive &&
-			prefs.sendScanUrl.isNotEmpty() && prefs.sendScanType != "4"
+			prefs.sendScanUrl.isNotEmpty() &&
+			!isExternalBrowserSendType(prefs.sendScanType)
 		) {
 			withLocalNetworkPermission {
 				showResult(r)
@@ -524,7 +527,8 @@ private const val MAX_SYMBOLS = 32
 internal fun scanSummary(context: Context, scan: Scan): String {
 	val bytes = contentBytes(scan.text, scan.raw)
 	val format = scan.format.name
-	val type = parseData(context, scan.text, bytes, format).type
+	val parsedData = parseData(context, scan.text, bytes, format)
+	val type = parsedData.type
 	val title = format.prettifyFormatName().let {
 		if (type == ParsedContentType.UNKNOWN) {
 			it
@@ -534,7 +538,7 @@ internal fun scanSummary(context: Context, scan: Scan): String {
 	}
 	val lines = mutableListOf<CharSequence>(
 		title,
-		getContentPreview(context, scan.text, bytes, format)
+		parsedData.getContentPreview(scan.text, bytes)
 	)
 	if (checkUrl(scan.text)?.warnings?.any { it.blocksOpeningImmediately } == true) {
 		lines.add("⚠ " + context.getString(R.string.url_warning_title))

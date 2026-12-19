@@ -11,9 +11,11 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
 import de.markusfisch.android.binaryeye.R
+import de.markusfisch.android.binaryeye.app.prefs
 import de.markusfisch.android.binaryeye.content.ContentTemplate
 import de.markusfisch.android.binaryeye.widget.HexEditorView
 import de.markusfisch.android.binaryeye.net.createEncodeDeeplink
+import de.markusfisch.android.zxingcpp.ZxingCpp.BarcodeFormat
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,6 +44,51 @@ class EncodeActivityTest {
 				bytes,
 				shadowOf(activity).nextStartedActivity.getByteArrayExtra("content_raw")
 			)
+		}
+	}
+
+	@Test
+	fun encodesLegacyFormatNameFromDeepLink() {
+		val link = createEncodeDeeplink("DATA_MATRIX", "Test")
+		val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
+		Robolectric.buildActivity(EncodeActivity::class.java, intent).setup().use {
+			val activity = it.get()
+			activity.findViewById<View>(R.id.encode).performClick()
+			shadowOf(Looper.getMainLooper()).idle()
+			assertEquals(
+				BarcodeFormat.DataMatrix.name,
+				shadowOf(activity).nextStartedActivity.getStringExtra("format")
+			)
+		}
+	}
+
+	@Test
+	fun ignoresFormatIndexOutOfRange() {
+		val index = prefs.indexOfLastSelectedFormat
+		prefs.indexOfLastSelectedFormat = Int.MAX_VALUE
+		try {
+			Robolectric.buildActivity(EncodeActivity::class.java).setup().use {
+				shadowOf(Looper.getMainLooper()).idle()
+				assertEquals(
+					0,
+					it.get().findViewById<Spinner>(R.id.format).selectedItemPosition
+				)
+			}
+		} finally {
+			prefs.indexOfLastSelectedFormat = index
+		}
+	}
+
+	@Test
+	fun doesNotEncodeIncompleteHexInput() {
+		Robolectric.buildActivity(EncodeActivity::class.java).setup().use {
+			val main = shadowOf(Looper.getMainLooper())
+			val activity = it.get()
+			activity.findViewById<EditText>(R.id.content).setText("Hi")
+			activity.findViewById<HexEditorView>(R.id.hex).hexView.setText("48 6")
+			activity.findViewById<View>(R.id.encode).performClick()
+			main.idle()
+			assertEquals(null, shadowOf(activity).nextStartedActivity)
 		}
 	}
 
@@ -79,6 +126,8 @@ class EncodeActivityTest {
 
 	@Test
 	fun encodesWifiFormAndKeepsItAfterRecreation() {
+		val networkName = "Home"
+		val networkPassword = "secret123"
 		Robolectric.buildActivity(EncodeActivity::class.java).setup().use { controller ->
 			val main = shadowOf(Looper.getMainLooper())
 			val activity = controller.get()
@@ -88,18 +137,18 @@ class EncodeActivityTest {
 			main.idle()
 			val form = activity.findViewById<LinearLayout>(R.id.template_form)
 			val (ssid, password) = form.editTexts()
-			ssid.setText("Home")
-			password.setText("secret123")
+			ssid.setText(networkName)
+			password.setText(networkPassword)
 
 			controller.recreate()
 			main.idle()
 			val recreated = controller.get()
 			val recreatedForm = recreated.findViewById<LinearLayout>(R.id.template_form)
-			assertEquals("Home", recreatedForm.editTexts()[0].text.toString())
+			assertEquals(networkName, recreatedForm.editTexts()[0].text.toString())
 			recreated.findViewById<View>(R.id.encode).performClick()
 			main.idle()
 			assertEquals(
-				"WIFI:T:WPA;S:Home;P:secret123;;",
+				"WIFI:T:WPA;S:$networkName;P:$networkPassword;;",
 				shadowOf(recreated).nextStartedActivity.getStringExtra("content_text")
 			)
 		}
@@ -187,6 +236,7 @@ class EncodeActivityTest {
 
 	@Test
 	fun encodesBytesFromHexEditor() {
+		val text = "Hi"
 		Robolectric.buildActivity(EncodeActivity::class.java).setup().use { controller ->
 			val main = shadowOf(Looper.getMainLooper())
 			val activity = controller.get()
@@ -204,11 +254,11 @@ class EncodeActivityTest {
 
 			hex.setText("48 69")
 			assertTrue(content.isEnabled)
-			assertEquals("Hi", content.text.toString())
+			assertEquals(text, content.text.toString())
 			activity.findViewById<View>(R.id.encode).performClick()
 			main.idle()
 			assertEquals(
-				"Hi",
+				text,
 				shadowOf(activity).nextStartedActivity.getStringExtra("content_text")
 			)
 		}

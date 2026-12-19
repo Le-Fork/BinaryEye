@@ -10,6 +10,7 @@ import de.markusfisch.android.binaryeye.database.Scan
 import de.markusfisch.android.zxingcpp.ZxingCpp.BarcodeFormat
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -65,12 +66,30 @@ class DecodeActivityTest {
 
 	@Test
 	fun opensHarmlessLinkImmediately() {
-		launch("https://example.com/") { activity ->
+		val url = "https://example.com/"
+		launch(url) { activity ->
 			val warning = activity.findViewById<TextView>(R.id.url_warning)
 			assertEquals(View.GONE, warning.visibility)
 			val started = shadowOf(activity).nextStartedActivity
 			assertEquals(Intent.ACTION_VIEW, started.action)
-			assertEquals("https://example.com/", started.dataString)
+			assertEquals(url, started.dataString)
+		}
+	}
+
+	@Test
+	fun opensLinkImmediatelyOnlyOnce() {
+		val url = "https://example.com/"
+		val intent = DecodeActivity.newIntent(
+			RuntimeEnvironment.getApplication(),
+			Scan(url, null, BarcodeFormat.QRCode)
+		)
+		Robolectric.buildActivity(DecodeActivity::class.java, intent).setup().use {
+			val main = shadowOf(Looper.getMainLooper())
+			main.idle()
+			assertEquals(url, shadowOf(it.get()).nextStartedActivity.dataString)
+			it.recreate()
+			main.idle()
+			assertNull(shadowOf(it.get()).nextStartedActivity)
 		}
 	}
 
@@ -98,6 +117,29 @@ class DecodeActivityTest {
 			}
 		} finally {
 			prefs.productLookupUrl = ""
+		}
+	}
+
+	@Test
+	fun staysOpenWhenPausedAfterAnotherScreenOpenedAction() {
+		val url = "https://example.com/"
+		prefs.closeAutomatically = true
+		try {
+			// Opens the link right away, which used to mark the action
+			// as executed for every later screen.
+			launch(url) {}
+			prefs.openImmediately = false
+			val intent = DecodeActivity.newIntent(
+				RuntimeEnvironment.getApplication(),
+				Scan(url, null, BarcodeFormat.QRCode)
+			)
+			Robolectric.buildActivity(DecodeActivity::class.java, intent).setup().use {
+				shadowOf(Looper.getMainLooper()).idle()
+				it.pause()
+				assertFalse(it.get().isFinishing)
+			}
+		} finally {
+			prefs.closeAutomatically = false
 		}
 	}
 }

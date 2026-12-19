@@ -54,6 +54,7 @@ import de.markusfisch.android.binaryeye.app.hasBluetoothPermission
 import de.markusfisch.android.binaryeye.app.hasCameraPermission
 import de.markusfisch.android.binaryeye.app.prefs
 import de.markusfisch.android.binaryeye.app.shortcutProfile
+import de.markusfisch.android.binaryeye.automation.buildUrl
 import de.markusfisch.android.binaryeye.automation.runAutomatedActions
 import de.markusfisch.android.binaryeye.bluetooth.sendBluetoothAsync
 import de.markusfisch.android.binaryeye.camera.availableDefaultCameras
@@ -61,9 +62,11 @@ import de.markusfisch.android.binaryeye.camera.cameraSelector
 import de.markusfisch.android.binaryeye.camera.encodeScanImage
 import de.markusfisch.android.binaryeye.content.ScanSequence
 import de.markusfisch.android.binaryeye.content.copyToClipboard
+import de.markusfisch.android.binaryeye.content.isSequencePart
 import de.markusfisch.android.binaryeye.content.startIntentOrToast
 import de.markusfisch.android.binaryeye.database.Scan
 import de.markusfisch.android.binaryeye.database.ScanContent
+import de.markusfisch.android.binaryeye.database.resultText
 import de.markusfisch.android.binaryeye.database.scanText
 import de.markusfisch.android.binaryeye.database.toScan
 import de.markusfisch.android.binaryeye.fragment.withLocalNetworkPermission
@@ -83,17 +86,17 @@ import de.markusfisch.android.binaryeye.net.returnTargetLabel
 import de.markusfisch.android.binaryeye.net.scanImageMaxSize
 import de.markusfisch.android.binaryeye.net.sendAsync
 import de.markusfisch.android.binaryeye.net.shouldSendScanImage
-import de.markusfisch.android.binaryeye.net.urlEncode
 import de.markusfisch.android.binaryeye.os.showWhenLocked
 import de.markusfisch.android.binaryeye.preference.Preferences
+import de.markusfisch.android.binaryeye.text.toRegexOrNull
 import de.markusfisch.android.binaryeye.view.errorFeedback
 import de.markusfisch.android.binaryeye.view.initBars
 import de.markusfisch.android.binaryeye.view.scanFeedback
 import de.markusfisch.android.binaryeye.view.setPaddingFromWindowInsets
 import de.markusfisch.android.binaryeye.widget.DetectorView
 import de.markusfisch.android.binaryeye.widget.toast
-import de.markusfisch.android.binaryeye.zxingcpp.migrateBarcodeFormatName
 import de.markusfisch.android.binaryeye.zxingcpp.readOrNull
+import de.markusfisch.android.binaryeye.zxingcpp.toBarcodeFormatOrNull
 import de.markusfisch.android.zxingcpp.ZxingCpp
 import de.markusfisch.android.zxingcpp.ZxingCpp.BarcodeFormat
 import de.markusfisch.android.zxingcpp.ZxingCpp.Binarizer
@@ -116,12 +119,10 @@ import kotlin.math.roundToInt
 class CameraActivity : AppCompatActivity() {
 	private val analyzerExecutor: ExecutorService =
 		Executors.newSingleThreadExecutor()
+	// analyzeImage() sets the options that can change for every frame.
 	private val readerOptions = ReaderOptions(
-		tryHarder = prefs.tryHarder,
-		tryRotate = prefs.autoRotate,
 		tryInvert = true,
 		tryDownscale = true,
-		maxNumberOfSymbols = 1,
 		textMode = TextMode.PLAIN
 	)
 
@@ -566,7 +567,7 @@ class CameraActivity : AppCompatActivity() {
 		selectedCamera = savedState.getString(SELECTED_CAMERA, selectedCamera)
 		bulkMode = savedState.getBoolean(BULK_MODE)
 		restrictFormat = savedState.getString(RESTRICT_FORMAT)
-		searchTerm = savedState.getString(SEARCH_TERM)?.toRegex()
+		searchTerm = savedState.getString(SEARCH_TERM)?.toSearchTerm()
 	}
 
 	override fun onSaveInstanceState(outState: Bundle) {
@@ -733,7 +734,7 @@ class CameraActivity : AppCompatActivity() {
 					null
 				}
 				if (!term.isEmpty()) {
-					searchTerm = term.toRegex()
+					searchTerm = term.toSearchTerm()
 				} else {
 					searchTerm = null
 				}
@@ -1088,7 +1089,7 @@ class CameraActivity : AppCompatActivity() {
 				val scanImage = if (shouldSendScanImage() && activeSequence == null &&
 					results.any { result ->
 						!result.isSequencePart() &&
-								(term == null || result.text.matchesSearchTerm(term)) &&
+								(term == null || result.resultText.matchesSearchTerm(term)) &&
 								passesScanFilters(result, frameMapping)
 					}
 				) {
@@ -1133,7 +1134,7 @@ class CameraActivity : AppCompatActivity() {
 			// Parts of a sequence only hold a piece of the text, so the
 			// search term is checked once the sequence is complete.
 			if (term != null && !result.isSequencePart() &&
-				!result.text.matchesSearchTerm(term)
+				!result.resultText.matchesSearchTerm(term)
 			) {
 				mismatch = mismatch ?: result
 			} else if (handleDecodeResult(result, frameMapping, scanImage)) {
@@ -1177,7 +1178,7 @@ class CameraActivity : AppCompatActivity() {
 		scanFeedback()
 		// The filters can change between analysis and delivery, so there
 		// may be no image for this scan. Forward it without one then.
-		deliverScan(result.toScan(), result.text, result.orientation, scanImage = scanImage)
+		deliverScan(result.toScan(), result.resultText, result.orientation, scanImage = scanImage)
 		return true
 	}
 
@@ -1531,14 +1532,15 @@ class CameraActivity : AppCompatActivity() {
 	}
 }
 
-fun Set<String>.toFormatSet(): Set<BarcodeFormat> = map {
-	BarcodeFormat.valueOf(it.migrateBarcodeFormatName())
+// Unknown names are skipped.
+fun Set<String>.toFormatSet(): Set<BarcodeFormat> = mapNotNull {
+	it.toBarcodeFormatOrNull()
 }.toSet()
 
 fun FragmentActivity.showResult(
 	result: Result,
 	bulkMode: Boolean = false,
-) = showResult(result.toScan(), result.text, bulkMode)
+) = showResult(result.toScan(), result.resultText, bulkMode)
 
 internal fun FragmentActivity.showResult(
 	scan: Scan,
@@ -1630,10 +1632,13 @@ private fun Result.scanContent() = ScanContent(scanText, format.name, rawBytes)
 
 private fun Scan.scanContent() = ScanContent(text, format.name, raw)
 
-private fun String.matchesSearchTerm(term: Regex) = matches(term) || contains(term)
+// The term is searched for as it is if it isn't a valid regular
+// expression, like "*" or "(".
+internal fun String.toSearchTerm() = toRegexOrNull() ?: Regex(this, RegexOption.LITERAL)
 
-private fun Result.isSequencePart() = sequenceSize > 1 &&
-		sequenceIndex in 0 until sequenceSize
+internal fun String.matchesSearchTerm(term: Regex) = contains(term)
+
+private fun Result.isSequencePart() = isSequencePart(sequenceSize, sequenceIndex)
 
 private fun getReturnIntent(
 	scan: Scan,
@@ -1649,11 +1654,5 @@ private fun getReturnIntent(
 	}
 }
 
-private fun completeUrl(urlTemplate: String, scan: Scan, text: String) = (
-		urlTemplate
-			.replace("{RESULT}", text.urlEncode())
-			.replace("{RESULT_BYTES}", (scan.raw ?: ByteArray(0)).toHexString())
-			.replace("{FORMAT}", scan.format.name.urlEncode())
-			// And support {CODE} from the old ZXing app, too.
-			.replace("{CODE}", text.urlEncode())
-		).toUri()
+private fun completeUrl(urlTemplate: String, scan: Scan, text: String) =
+	urlTemplate.buildUrl(scan, text).toUri()
