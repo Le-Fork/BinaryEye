@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.content.res.Resources
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -420,7 +421,7 @@ class DecodeActivity : AbstractBaseActivity() {
 
 	private fun resolveActionAndUpdateFab(bytes: ByteArray) {
 		val tooltipText = if (isBinary) {
-			getString(R.string.save_as_file_name)
+			getString(R.string.save_in_downloads)
 		} else {
 			val prevAction = action
 			if (!prevAction.canExecuteOn(bytes, format)) {
@@ -431,6 +432,9 @@ class DecodeActivity : AbstractBaseActivity() {
 			}
 			getString(action.titleResId)
 		}
+		// Screen readers announce what the button does now, not the
+		// description from the layout.
+		fab.contentDescription = tooltipText
 		// Run this for the initial action too.
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
 			fab.setOnLongClickListener { v ->
@@ -445,11 +449,7 @@ class DecodeActivity : AbstractBaseActivity() {
 	private fun updateViews(text: String, bytes: ByteArray) {
 		updateUrlWarning(text)
 		dataView.fillDataView(text, bytes, text != scan.text)
-		characterCountView.text = resources.getQuantityString(
-			R.plurals.character_count,
-			bytes.size,
-			bytes.size
-		)
+		characterCountView.text = resources.contentSize(text, bytes, isBinary)
 		recreationView.showIf(prefs.showRecreation) { v ->
 			val unmodified: Boolean
 			val content = if (isBinary) {
@@ -1031,6 +1031,35 @@ class DecodeActivity : AbstractBaseActivity() {
 				putExtras(args)
 			}
 		}
+	}
+}
+
+// Binary content only has bytes. Text is counted in the characters that
+// are shown, and in bytes too if that differs, because the bytes decide
+// how much fits into a code.
+internal fun Resources.contentSize(
+	text: String,
+	bytes: ByteArray,
+	binary: Boolean
+): String {
+	val byteCount = getQuantityString(
+		R.plurals.byte_count,
+		bytes.size,
+		bytes.size
+	)
+	if (binary) {
+		return byteCount
+	}
+	val characters = text.codePointCount(0, text.length)
+	val characterCount = getQuantityString(
+		R.plurals.character_count,
+		characters,
+		characters
+	)
+	return if (characters == bytes.size) {
+		characterCount
+	} else {
+		getString(R.string.character_and_byte_count, characterCount, byteCount)
 	}
 }
 

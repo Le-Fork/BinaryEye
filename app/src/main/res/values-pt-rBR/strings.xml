@@ -244,6 +244,7 @@
 	<string name="separator_line_break">Quebra de linha</string>
 	<string name="separator_ruler">Régua</string>
 	<string name="save_as_file_name">Salvar na pasta de Downloads?</string>
+	<string name="save_in_downloads">Salvar em Downloads</string>
 	<string name="file_name">Nome do arquivo</string>
 	<string name="error_saving_file">Não é possível salvar este arquivo</string>
 	<string name="connect_to_wifi">Conectar à rede Wi-Fi</string>
@@ -437,6 +438,11 @@
 		<item quantity="one">%d caractere</item>
 		<item quantity="other">%d caracteres</item>
 	</plurals>
+	<plurals name="byte_count">
+		<item quantity="one">%d byte</item>
+		<item quantity="other">%d bytes</item>
+	</plurals>
+	<string name="character_and_byte_count">%1$s, %2$s</string>
 	<string name="parsed_type">Tipo de conteúdo</string>
 	<string name="parsed_type_otp">Senha de uso único</string>
 	<string name="parsed_type_json">JSON</string>

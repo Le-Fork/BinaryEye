@@ -244,6 +244,7 @@
 	<string name="separator_line_break">Satır kesmesi</string>
 	<string name="separator_ruler">Çizgi</string>
 	<string name="save_as_file_name">Hangi adla İndirilenler\'e kaydedilsin?</string>
+	<string name="save_in_downloads">İndirilenlere kaydet</string>
 	<string name="file_name">Dosya adı</string>
 	<string name="error_saving_file">Dosya kaydedilemedi</string>
 	<string name="connect_to_wifi">WiFi\'ye bağlan</string>
@@ -437,6 +438,11 @@
 		<item quantity="one">%d karakter</item>
 		<item quantity="other">%d karakter</item>
 	</plurals>
+	<plurals name="byte_count">
+		<item quantity="one">%d bayt</item>
+		<item quantity="other">%d bayt</item>
+	</plurals>
+	<string name="character_and_byte_count">%1$s, %2$s</string>
 	<string name="parsed_type">İçerik türü</string>
 	<string name="parsed_type_otp">Tek kullanımlık parola</string>
 	<string name="parsed_type_json">JSON</string>

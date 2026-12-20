@@ -252,6 +252,7 @@
 	<string name="separator_line_break">Разрыв строки</string>
 	<string name="separator_ruler">Горизонтальная линия</string>
 	<string name="save_as_file_name">Сохранить в папке скачиваний Downloads?</string>
+	<string name="save_in_downloads">Сохранить в Загрузки</string>
 	<string name="file_name">Имя файла</string>
 	<string name="error_saving_file">Невозможно сохранить файл</string>
 	<string name="connect_to_wifi">Подключиться к Wi-Fi</string>
@@ -447,6 +448,13 @@
 		<item quantity="many">%d символов</item>
 		<item quantity="other">%d символов</item>
 	</plurals>
+	<plurals name="byte_count">
+		<item quantity="one">%d байт</item>
+		<item quantity="few">%d байта</item>
+		<item quantity="many">%d байтов</item>
+		<item quantity="other">%d байта</item>
+	</plurals>
+	<string name="character_and_byte_count">%1$s, %2$s</string>
 	<string name="parsed_type">Тип содержимого</string>
 	<string name="parsed_type_otp">Одноразовый пароль</string>
 	<string name="parsed_type_json">JSON</string>

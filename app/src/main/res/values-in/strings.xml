@@ -242,6 +242,7 @@
 	<string name="separator_line_break">Baris baru</string>
 	<string name="separator_ruler">Penggaris</string>
 	<string name="save_as_file_name">Simpan sebagai berkas Unduhan?</string>
+	<string name="save_in_downloads">Simpan di Unduhan</string>
 	<string name="file_name">Nama berkas</string>
 	<string name="error_saving_file">Tidak bisa menyimpan berkas</string>
 	<string name="connect_to_wifi">Sambungkan ke WiFi</string>
@@ -435,6 +436,11 @@
 		<item quantity="one">%d karakter</item>
 		<item quantity="other">%d karakter</item>
 	</plurals>
+	<plurals name="byte_count">
+		<item quantity="one">%d byte</item>
+		<item quantity="other">%d byte</item>
+	</plurals>
+	<string name="character_and_byte_count">%1$s, %2$s</string>
 	<string name="parsed_type">Jenis konten</string>
 	<string name="parsed_type_otp">Kata sandi sekali pakai</string>
 	<string name="parsed_type_json">JSON</string>

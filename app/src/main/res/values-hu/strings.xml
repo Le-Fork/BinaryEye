@@ -244,6 +244,7 @@
 	<string name="separator_line_break">Sortörés</string>
 	<string name="separator_ruler">Vonalzó</string>
 	<string name="save_as_file_name">Menti fájlként?</string>
+	<string name="save_in_downloads">Mentés a Letöltésekbe</string>
 	<string name="file_name">Fájlnév</string>
 	<string name="error_saving_file">Nem lehet elmenteni a fájlt</string>
 	<string name="connect_to_wifi">Kapcsolódás Wi-Fi-hez</string>
@@ -437,6 +438,11 @@
 		<item quantity="one">%d karakter</item>
 		<item quantity="other">%d karakter</item>
 	</plurals>
+	<plurals name="byte_count">
+		<item quantity="one">%d bájt</item>
+		<item quantity="other">%d bájt</item>
+	</plurals>
+	<string name="character_and_byte_count">%1$s, %2$s</string>
 	<string name="parsed_type">Tartalomtípus</string>
 	<string name="parsed_type_otp">Egyszer használatos jelszó</string>
 	<string name="parsed_type_json">JSON</string>

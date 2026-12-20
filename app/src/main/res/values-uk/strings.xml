@@ -252,6 +252,7 @@
 	<string name="separator_line_break">Розрив рядка</string>
 	<string name="separator_ruler">Горизонтальна лінія</string>
 	<string name="save_as_file_name">Як зберегти файл у Завантаженнях?</string>
+	<string name="save_in_downloads">Зберегти в Завантаження</string>
 	<string name="file_name">Ім\'я файлу</string>
 	<string name="error_saving_file">Не вдалося зберегти файл</string>
 	<string name="connect_to_wifi">Підключитися до WiFi</string>
@@ -447,6 +448,13 @@
 		<item quantity="many">%d символів</item>
 		<item quantity="other">%d символів</item>
 	</plurals>
+	<plurals name="byte_count">
+		<item quantity="one">%d байт</item>
+		<item quantity="few">%d байти</item>
+		<item quantity="many">%d байтів</item>
+		<item quantity="other">%d байта</item>
+	</plurals>
+	<string name="character_and_byte_count">%1$s, %2$s</string>
 	<string name="parsed_type">Тип вмісту</string>
 	<string name="parsed_type_otp">Одноразовий пароль</string>
 	<string name="parsed_type_json">JSON</string>
