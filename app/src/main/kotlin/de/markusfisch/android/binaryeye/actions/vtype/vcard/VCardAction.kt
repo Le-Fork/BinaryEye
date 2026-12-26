@@ -18,16 +18,7 @@ object VCardAction : IntentAction() {
 		get() = R.string.vcard_failed
 
 	override fun canExecuteOn(data: ByteArray): Boolean {
-		var stringData = String(data)
-		// Quick & dirty MECARD support: simply make it a VCARD.
-		if (stringData.startsWith("MECARD:")) {
-			stringData = stringData
-				.trim()
-				.replace("MECARD:", "BEGIN:VCARD\n")
-				.replace(";;", "\nEND:VCARD\n")
-				.replace(";", "\n")
-		}
-		return VTypeParser.parseVType(stringData) == "VCARD"
+		return VTypeParser.parseVType(String(data)) == "VCARD"
 	}
 
 	override suspend fun createIntent(context: Context, data: ByteArray): Intent {
@@ -49,7 +40,7 @@ object VCardAction : IntentAction() {
 							ContactsContract.Intents.Insert.SECONDARY_PHONE
 
 					2 -> ContactsContract.Intents.Insert.TERTIARY_PHONE_TYPE to
-							ContactsContract.Intents.Insert.TERTIARY_PHONE_TYPE
+							ContactsContract.Intents.Insert.TERTIARY_PHONE
 
 					else -> return@forEachIndexed
 				}
