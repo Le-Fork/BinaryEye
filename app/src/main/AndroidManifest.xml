@@ -61,6 +61,7 @@
 		</activity>
 		<activity
 			android:name=".activity.CameraActivity"
+			android:theme="@style/AppTheme.Picture"
 			android:label="@string/scan_code"
 			android:exported="true">
 			<intent-filter android:label="@string/compose_barcode">
@@ -113,6 +114,7 @@
 		</activity-alias>
 		<activity
 			android:name=".activity.PickActivity"
+			android:theme="@style/AppTheme.Picture"
 			android:label="@string/pick_code_to_scan"
 			android:exported="true"
 			tools:ignore="AppLinkUrlError">
@@ -159,6 +161,10 @@
 			android:name=".activity.DecodeActivity"
 			android:exported="false"/>
 		<activity
+			android:name=".activity.ResultSheetActivity"
+			android:theme="@style/AppTheme.Translucent"
+			android:exported="false"/>
+		<activity
 			android:name=".activity.BarcodeActivity"
 			android:exported="false"/>
 		<activity
@@ -166,6 +172,12 @@
 			android:exported="false"/>
 		<activity
 			android:name=".activity.AutomatedActionsActivity"
+			android:exported="false"/>
+		<activity
+			android:name=".activity.SearchTargetsActivity"
+			android:exported="false"/>
+		<activity
+			android:name=".activity.SearchLinkActivity"
 			android:exported="false"/>
 		<activity
 			android:name=".activity.IgnoreCodesActivity"

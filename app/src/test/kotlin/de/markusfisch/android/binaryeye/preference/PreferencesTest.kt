@@ -57,7 +57,7 @@ class PreferencesTest {
 		val skipped = checkNotNull(prefs.parseProfileImport(text))
 		assertEquals("https://example.com/", skipped.forwardingUrl)
 		assertEquals(bluetoothHost, skipped.bluetoothHost)
-		assertEquals(openWithUrl, skipped.openWithUrl)
+		assertEquals(openWithUrl, skipped.searchSettings.links.single().url)
 
 		assertTrue(prefs.importProfile(context, skipped))
 		prefs.load(context, skipped.name)
@@ -67,7 +67,7 @@ class PreferencesTest {
 		assertEquals("", prefs.sendScanBluetoothHost)
 		assertFalse(prefs.sendScanKdeConnect)
 		assertFalse(prefs.openImmediately)
-		assertEquals(openWithUrl, prefs.openWithUrl)
+		assertEquals(openWithUrl, prefs.searchSettings.links.single().url)
 		assertFalse(prefs.automatedActions.single().enabled)
 
 		val urlOnly = checkNotNull(prefs.parseProfileImport(text.replace(name, "url")))
@@ -242,68 +242,68 @@ class PreferencesTest {
 	}
 
 	@Test
-	fun mergesOpenFactsSitesIntoOne() {
+	fun migratesSearchSettingsOnce() {
+		val key = "open_with_url"
+		val url = "https://example.org/?q="
 		val context = RuntimeEnvironment.getApplication()
 		val prefs = Preferences().apply { init(context) }
-		val key = "product_lookup_url"
-		val openFacts = "https://world.openfoodfacts.org/product/"
-		for (site in listOf("openbeautyfacts", "openpetfoodfacts", "openproductsfacts")) {
-			val url = "https://world.$site.org/product/"
-			val settings = context.getSharedPreferences(site, 0)
-			settings.edit().putString(key, url).apply()
+		context.getSharedPreferences(key, 0).edit().putString(key, url).apply()
 
-			prefs.load(context, site)
-			assertEquals(openFacts, prefs.productLookupUrl)
-			assertEquals(openFacts, settings.getString(key, null))
+		prefs.load(context, key)
+		val migrated = prefs.searchSettings
+		assertEquals(url, migrated.links.single().url)
+		// The IDs are made up.
+		prefs.update()
+		assertEquals(migrated, prefs.searchSettings)
 
-			val profile = checkNotNull(prefs.parseProfileImport(
-				"""{"type":"binaryeye_profile","name":"import_$site","$key":"$url"}"""
-			))
-			assertTrue(prefs.importProfile(context, profile))
-			assertEquals(
-				openFacts,
-				context.getSharedPreferences(profile.name, 0).getString(key, null)
-			)
-		}
-
-		for (url in listOf("", "ask", "https://www.barcodelookup.com/")) {
-			prefs.productLookupUrl = url
-			prefs.update()
-			assertEquals(url, prefs.productLookupUrl)
-		}
+		// The export has the links, and the import keeps them.
+		val profile = checkNotNull(prefs.parseProfileImport(
+			prefs.toJson(context, key)
+		))
+		assertTrue(prefs.importProfile(context, profile))
+		prefs.load(context, profile.name)
+		assertEquals(migrated, prefs.searchSettings)
 	}
 
 	@Test
-	fun mergesOpenFactsSearchesIntoOne() {
+	fun exportsCollapsedSectionsAndResultSheet() {
+		val original = "sections"
+		val copy = "sections_copy"
+		val collapsed = "hex"
+		val expanded = "content"
 		val context = RuntimeEnvironment.getApplication()
 		val prefs = Preferences().apply { init(context) }
-		val key = "default_search_url"
-		val search = "cgi/search.pl?search_terms="
-		val openFacts = "https://world.openfoodfacts.org/$search"
-		for (site in listOf("openbeautyfacts", "openpetfoodfacts")) {
-			val url = "https://world.$site.org/$search"
-			val name = "search_$site"
-			val settings = context.getSharedPreferences(name, 0)
-			settings.edit().putString(key, url).apply()
+		assertTrue(prefs.addProfile(context, original))
+		prefs.load(context, original)
+		assertTrue(prefs.showResultSheet)
+		assertFalse(prefs.isSectionCollapsed(collapsed))
 
-			prefs.load(context, name)
-			assertEquals(openFacts, prefs.defaultSearchUrl)
-			assertEquals(openFacts, settings.getString(key, null))
+		prefs.showResultSheet = false
+		prefs.setSectionCollapsed(expanded, true)
+		prefs.setSectionCollapsed(collapsed, true)
+		prefs.setSectionCollapsed(expanded, false)
+		val profile = checkNotNull(prefs.parseProfileImport(
+			prefs.toJson(context, original).replace("\"$original\"", "\"$copy\"")
+		))
+		assertTrue(prefs.importProfile(context, profile))
 
-			val profile = checkNotNull(prefs.parseProfileImport(
-				"""{"type":"binaryeye_profile","name":"import_$name","$key":"$url"}"""
-			))
-			assertTrue(prefs.importProfile(context, profile))
-			assertEquals(
-				openFacts,
-				context.getSharedPreferences(profile.name, 0).getString(key, null)
-			)
-		}
+		// Must not carry over to another profile.
+		prefs.load(context, null)
+		assertTrue(prefs.showResultSheet)
+		assertFalse(prefs.isSectionCollapsed(collapsed))
 
-		for (url in listOf("", openFacts, "https://ean-suche.net/suche?q=")) {
-			prefs.defaultSearchUrl = url
-			prefs.update()
-			assertEquals(url, prefs.defaultSearchUrl)
-		}
+		prefs.load(context, copy)
+		assertFalse(prefs.showResultSheet)
+		assertTrue(prefs.isSectionCollapsed(collapsed))
+		assertFalse(prefs.isSectionCollapsed(expanded))
+	}
+
+	@Test
+	fun simpleProfileShowsSheetInsteadOfOpeningImmediately() {
+		val context = RuntimeEnvironment.getApplication()
+		val prefs = Preferences().apply { init(context) }
+		prefs.loadSimpleProfile(context)
+		assertTrue(prefs.showResultSheet)
+		assertFalse(prefs.openImmediately)
 	}
 }
