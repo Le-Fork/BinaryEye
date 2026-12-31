@@ -47,6 +47,7 @@
 	<string name="copied_to_clipboard">已複製到剪貼簿</string>
 	<string name="copy_password">複製密碼到剪貼簿</string>
 	<string name="open_url">開啟連結</string>
+	<string name="ambiguous_payment">無法開啟含有重複參數的付款連結。</string>
 	<string name="cannot_resolve_action">沒有可開啟這個項目的應用程式</string>
 	<string name="format">格式</string>
 	<string name="all_formats">所有格式</string>
@@ -97,6 +98,7 @@
 	<string name="profile_current">目前的設定檔</string>
 	<string name="profile_remove_confirm">刪除此設定檔？</string>
 	<string name="profile_share_qr">將設定檔分享為 QR 碼</string>
+	<string name="profile_unlock">請解鎖裝置以切換或匯入設定檔。</string>
 	<string name="profile_import_set_default">匯入並啟用此設定檔？</string>
 	<string name="profile_import_forward_url">要將後續掃描結果傳送到這個網址嗎？\n\n%1$s</string>
 	<string name="profile_import_bluetooth">要將後續掃描結果傳送到這部藍牙裝置嗎？\n\n%1$s</string>
@@ -450,6 +452,7 @@
 	<string name="parsed_type_sepa_epc_qr">SEPA EPC QR</string>
 	<string name="parsed_type_emv_payment">付款碼</string>
 	<string name="parsed_type_bitcoin_payment">比特幣付款</string>
+	<string name="parsed_type_nano_payment">Nano 付款</string>
 	<string name="parsed_type_swiss_qr_bill">瑞士 QR 帳單</string>
 	<string name="parsed_type_email">電子郵件</string>
 	<string name="parsed_type_url">網站</string>

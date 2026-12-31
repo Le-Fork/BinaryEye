@@ -47,6 +47,7 @@
 	<string name="copied_to_clipboard">Disalin ke clipboard</string>
 	<string name="copy_password">Salin sandi ke clipboard</string>
 	<string name="open_url">Buka url</string>
+	<string name="ambiguous_payment">Tautan pembayaran dengan parameter berulang tidak dapat dibuka.</string>
 	<string name="cannot_resolve_action">Tidak ada aplikasi yang bisa membukanya</string>
 	<string name="format">Format</string>
 	<string name="all_formats">Semua format</string>
@@ -97,6 +98,7 @@
 	<string name="profile_current">Profil saat ini</string>
 	<string name="profile_remove_confirm">Hapus profil ini?</string>
 	<string name="profile_share_qr">Bagikan profil sebagai kode QR</string>
+	<string name="profile_unlock">Buka kunci perangkat untuk beralih profil atau mengimpor profil.</string>
 	<string name="profile_import_set_default">Impor dan aktifkan profil ini?</string>
 	<string name="profile_import_forward_url">Kirim hasil pemindaian berikutnya ke URL ini?\n\n%1$s</string>
 	<string name="profile_import_bluetooth">Kirim hasil pemindaian berikutnya ke perangkat Bluetooth ini?\n\n%1$s</string>
@@ -450,6 +452,7 @@
 	<string name="parsed_type_sepa_epc_qr">SEPA EPC QR</string>
 	<string name="parsed_type_emv_payment">Kode pembayaran</string>
 	<string name="parsed_type_bitcoin_payment">Pembayaran Bitcoin</string>
+	<string name="parsed_type_nano_payment">Pembayaran Nano</string>
 	<string name="parsed_type_swiss_qr_bill">Tagihan QR Swiss</string>
 	<string name="parsed_type_email">Email</string>
 	<string name="parsed_type_url">Situs web</string>

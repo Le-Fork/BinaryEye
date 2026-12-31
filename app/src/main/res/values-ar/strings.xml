@@ -52,6 +52,7 @@
 	<string name="copied_to_clipboard">تم النسخ إلى الحافظة</string>
 	<string name="copy_password">نسخ كلمة المرور إلى الحافظة</string>
 	<string name="open_url">فتح الرابط</string>
+	<string name="ambiguous_payment">لا يمكن فتح رابط دفع يحتوي على مَعلمات مكررة.</string>
 	<string name="cannot_resolve_action">لم يتم العثور على تطبيق يمكنه فتح ذلك</string>
 	<string name="format">التنسيق</string>
 	<string name="all_formats">كل التنسيقات</string>
@@ -106,6 +107,7 @@
 	<string name="profile_current">الملف الشخصي الحالي</string>
 	<string name="profile_remove_confirm">إزالة هذا الملف الشخصي؟</string>
 	<string name="profile_share_qr">مشاركة الملف الشخصي كرمز QR</string>
+	<string name="profile_unlock">افتح قفل الجهاز لتبديل الملفات الشخصية أو استيرادها.</string>
 	<string name="profile_import_set_default">هل تريد استيراد هذا الملف الشخصي وتفعيله؟</string>
 	<string name="profile_import_forward_url">هل تريد إرسال عمليات المسح المستقبلية إلى عنوان URL هذا؟\n\n%1$s</string>
 	<string name="profile_import_bluetooth">هل تريد إرسال عمليات المسح المستقبلية إلى جهاز Bluetooth هذا؟\n\n%1$s</string>
@@ -476,6 +478,7 @@
 	<string name="parsed_type_sepa_epc_qr">SEPA EPC QR</string>
 	<string name="parsed_type_emv_payment">رمز دفع</string>
 	<string name="parsed_type_bitcoin_payment">دفعة بيتكوين</string>
+	<string name="parsed_type_nano_payment">دفعة نانو</string>
 	<string name="parsed_type_swiss_qr_bill">فاتورة QR السويسرية</string>
 	<string name="parsed_type_email">بريد إلكتروني</string>
 	<string name="parsed_type_url">الموقع الإلكتروني</string>

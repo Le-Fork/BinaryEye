@@ -262,6 +262,7 @@
 	<string name="profile_current">Bieżący profil</string>
 	<string name="profile_remove_confirm">Usunąć ten profil?</string>
 	<string name="profile_share_qr">Udostępnij profil jako kod QR</string>
+	<string name="profile_unlock">Odblokuj urządzenie, aby zmienić lub zaimportować profil.</string>
 	<string name="profile_import_set_default">Zaimportować i aktywować ten profil?</string>
 	<string name="profile_import_forward_url">Wysyłać kolejne skany na ten adres URL?\n\n%1$s</string>
 	<string name="profile_import_bluetooth">Wysyłać kolejne skany do tego urządzenia Bluetooth?\n\n%1$s</string>
@@ -283,6 +284,7 @@
 	<string name="try_harder_summary">Włącz tę opcję w przypadku bardzo trudnych do odczytania kodów. Wpłynie na wydajność.</string>
 	<string name="show_toast_in_bulk_mode">Pokaż dane w trybie ciągłym</string>
 	<string name="show_toast_in_bulk_mode_summary">Zwięźle pokazuje zeskanowane dane podczas skanowania ciągłego.</string>
+	<string name="ambiguous_payment">Nie można otworzyć linku do płatności z powtarzającymi się parametrami.</string>
 	<string name="cannot_resolve_action">Żadna aplikacja nie może tego otworzyć</string>
 	<string name="size_width_by_height">Rozmiar w pikselach: %1$d×%2$d</string>
 	<string name="size_no_magnification">Bez powiększenia</string>
@@ -464,6 +466,7 @@
 	<string name="parsed_type_sepa_epc_qr">SEPA EPC QR</string>
 	<string name="parsed_type_emv_payment">Kod płatności</string>
 	<string name="parsed_type_bitcoin_payment">Płatność Bitcoin</string>
+	<string name="parsed_type_nano_payment">Płatność Nano</string>
 	<string name="parsed_type_swiss_qr_bill">Szwajcarski rachunek QR</string>
 	<string name="parsed_type_email">E-mail</string>
 	<string name="parsed_type_url">Strona internetowa</string>

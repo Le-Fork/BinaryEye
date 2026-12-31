@@ -50,6 +50,7 @@
 	<string name="copied_to_clipboard">Zkopírováno do schránky</string>
 	<string name="copy_password">Zkopírovat heslo do schránky</string>
 	<string name="open_url">Otevřít URL</string>
+	<string name="ambiguous_payment">Platební odkaz s opakovanými parametry nelze otevřít.</string>
 	<string name="cannot_resolve_action">Nemáte aplikaci, která by toto uměla otevřít</string>
 	<string name="format">Formát</string>
 	<string name="all_formats">Všechny formáty</string>
@@ -102,6 +103,7 @@
 	<string name="profile_current">Aktuální profil</string>
 	<string name="profile_remove_confirm">Odebrat tento profil?</string>
 	<string name="profile_share_qr">Sdílet profil jako QR kód</string>
+	<string name="profile_unlock">Chcete-li přepnout nebo importovat profil, odemkněte zařízení.</string>
 	<string name="profile_import_set_default">Importovat a aktivovat tento profil?</string>
 	<string name="profile_import_forward_url">Odesílat budoucí skeny na tuto adresu URL?\n\n%1$s</string>
 	<string name="profile_import_bluetooth">Odesílat budoucí skeny do tohoto zařízení Bluetooth?\n\n%1$s</string>
@@ -464,6 +466,7 @@
 	<string name="parsed_type_sepa_epc_qr">SEPA EPC QR</string>
 	<string name="parsed_type_emv_payment">Platební kód</string>
 	<string name="parsed_type_bitcoin_payment">Bitcoinová platba</string>
+	<string name="parsed_type_nano_payment">Platba Nano</string>
 	<string name="parsed_type_swiss_qr_bill">Švýcarská QR faktura</string>
 	<string name="parsed_type_email">E-mail</string>
 	<string name="parsed_type_url">Webová stránka</string>

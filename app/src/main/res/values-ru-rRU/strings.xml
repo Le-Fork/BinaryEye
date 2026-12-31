@@ -50,6 +50,7 @@
 	<string name="copied_to_clipboard">Скопировано в буфер обмена</string>
 	<string name="copy_password">Скопировать пароль в буфер обмена</string>
 	<string name="open_url">Открыть URL</string>
+	<string name="ambiguous_payment">Невозможно открыть ссылку для оплаты с повторяющимися параметрами.</string>
 	<string name="cannot_resolve_action">Не найдено приложение для этого действия</string>
 	<string name="format">Формат</string>
 	<string name="all_formats">Все форматы</string>
@@ -102,6 +103,7 @@
 	<string name="profile_current">Текущий профиль</string>
 	<string name="profile_remove_confirm">Удалить этот профиль?</string>
 	<string name="profile_share_qr">Поделиться профилем как QR код</string>
+	<string name="profile_unlock">Разблокируйте устройство, чтобы сменить или импортировать профиль.</string>
 	<string name="profile_import_set_default">Импортировать и активировать этот профиль?</string>
 	<string name="profile_import_forward_url">Отправлять результаты следующих сканирований на этот URL?\n\n%1$s</string>
 	<string name="profile_import_bluetooth">Отправлять результаты следующих сканирований на это устройство Bluetooth?\n\n%1$s</string>
@@ -464,6 +466,7 @@
 	<string name="parsed_type_sepa_epc_qr">SEPA EPC QR</string>
 	<string name="parsed_type_emv_payment">Платёжный код</string>
 	<string name="parsed_type_bitcoin_payment">Платёж в биткойнах</string>
+	<string name="parsed_type_nano_payment">Платёж в Nano</string>
 	<string name="parsed_type_swiss_qr_bill">Швейцарский QR-счёт</string>
 	<string name="parsed_type_email">Эл. почта</string>
 	<string name="parsed_type_url">Веб-сайт</string>

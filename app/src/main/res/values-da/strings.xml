@@ -48,6 +48,7 @@
 	<string name="copied_to_clipboard">Kopieret til udklipsholder</string>
 	<string name="copy_password">Kopier adgangskode til udklipsholderen</string>
 	<string name="open_url">Åbn URL</string>
+	<string name="ambiguous_payment">Betalingslinks med gentagne parametre kan ikke åbnes.</string>
 	<string name="cannot_resolve_action">Inge applikation kan åbne det</string>
 	<string name="format">Format</string>
 	<string name="all_formats">Alle formater</string>
@@ -98,6 +99,7 @@
 	<string name="profile_current">Nuværende profil</string>
 	<string name="profile_remove_confirm">Fjern denne profil?</string>
 	<string name="profile_share_qr">Del profil som QR-kode</string>
+	<string name="profile_unlock">Lås enheden op for at skifte eller importere profiler.</string>
 	<string name="profile_import_set_default">Vil du importere og aktivere denne profil?</string>
 	<string name="profile_import_forward_url">Skal fremtidige scanninger sendes til denne URL?\n\n%1$s</string>
 	<string name="profile_import_bluetooth">Skal fremtidige scanninger sendes til denne Bluetooth-enhed?\n\n%1$s</string>
@@ -452,6 +454,7 @@
 	<string name="parsed_type_sepa_epc_qr">SEPA EPC QR</string>
 	<string name="parsed_type_emv_payment">Betalingskode</string>
 	<string name="parsed_type_bitcoin_payment">Bitcoin-betaling</string>
+	<string name="parsed_type_nano_payment">Nano-betaling</string>
 	<string name="parsed_type_swiss_qr_bill">Schweizisk QR-regning</string>
 	<string name="parsed_type_email">E-mail</string>
 	<string name="parsed_type_url">Websted</string>

@@ -48,6 +48,7 @@
 	<string name="copied_to_clipboard">კოპირებულია გაცვლის ბუფერში</string>
 	<string name="copy_password">პაროლის გაცვლით ბუფერში კოპირება</string>
 	<string name="open_url">ბმულის გახსნა</string>
+	<string name="ambiguous_payment">განმეორებადი პარამეტრების მქონე გადახდის ბმულის გახსნა შეუძლებელია.</string>
 	<string name="cannot_resolve_action">ამ მოქმედებისთვის აპლიკაცია ნაპოვნი არაა</string>
 	<string name="format">ფორმატი</string>
 	<string name="all_formats">ყველა ფორმატი</string>
@@ -98,6 +99,7 @@
 	<string name="profile_current">მიმდინარე პროფილი</string>
 	<string name="profile_remove_confirm">წაიშალოს ეს პროფილი?</string>
 	<string name="profile_share_qr">პროფილის QR კოდად გაზიარება</string>
+	<string name="profile_unlock">პროფილის შესაცვლელად ან იმპორტისთვის განბლოკეთ მოწყობილობა.</string>
 	<string name="profile_import_set_default">გსურთ ამ პროფილის იმპორტი და გააქტიურება?</string>
 	<string name="profile_import_forward_url">გაიგზავნოს მომავალი სკანირების შედეგები ამ URL-ზე?\n\n%1$s</string>
 	<string name="profile_import_bluetooth">გაიგზავნოს მომავალი სკანირების შედეგები ამ Bluetooth მოწყობილობაზე?\n\n%1$s</string>
@@ -452,6 +454,7 @@
 	<string name="parsed_type_sepa_epc_qr">SEPA EPC QR</string>
 	<string name="parsed_type_emv_payment">გადახდის კოდი</string>
 	<string name="parsed_type_bitcoin_payment">ბიტკოინით გადახდა</string>
+	<string name="parsed_type_nano_payment">Nano-ით გადახდა</string>
 	<string name="parsed_type_swiss_qr_bill">შვეიცარიული QR ანგარიში</string>
 	<string name="parsed_type_email">ელფოსტა</string>
 	<string name="parsed_type_url">ვებსაიტი</string>

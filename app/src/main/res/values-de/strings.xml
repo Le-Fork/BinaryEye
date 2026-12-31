@@ -48,6 +48,7 @@
 	<string name="copied_to_clipboard">Inhalt wurde in die Zwischenablage kopiert</string>
 	<string name="copy_password">Passwort in die Zwischenablage kopieren</string>
 	<string name="open_url">URL öffnen</string>
+	<string name="ambiguous_payment">Zahlungslinks mit mehrfach angegebenen Parametern können nicht geöffnet werden.</string>
 	<string name="cannot_resolve_action">Keine App kann das öffnen</string>
 	<string name="format">Format</string>
 	<string name="all_formats">Alle Formate</string>
@@ -98,6 +99,7 @@
 	<string name="profile_current">Aktuelles Profil</string>
 	<string name="profile_remove_confirm">Dieses Profil entfernen?</string>
 	<string name="profile_share_qr">Profil als QR-Code teilen</string>
+	<string name="profile_unlock">Entsperre Dein Gerät, um Profile zu wechseln oder zu importieren.</string>
 	<string name="profile_import_set_default">Dieses Profil importieren und aktivieren?</string>
 	<string name="profile_import_forward_url">Zukünftige Scans an diese URL senden?\n\n%1$s</string>
 	<string name="profile_import_bluetooth">Zukünftige Scans an dieses Bluetooth-Gerät senden?\n\n%1$s</string>
@@ -245,11 +247,11 @@
 	<string name="wifi_added">WiFi hinzugefügt</string>
 	<string name="sms_send">SMS senden</string>
 	<string name="sms_error">SMS konnte nicht gesendet werden</string>
-	<string name="tel_dial">Telefonnummer wählen</string>
+	<string name="tel_dial">Nummer wählen</string>
 	<string name="tel_error">Konnte Telefonnummer nicht wählen</string>
 	<string name="mail_send">E-Mail senden</string>
 	<string name="mail_error">Konnte E-Mail nicht senden</string>
-	<string name="vcard_add">Zu den Kontakten hinzufügen</string>
+	<string name="vcard_add">Kontakt hinzufügen</string>
 	<string name="vcard_failed">Konnte nicht zu den Kontakten hinzufügen</string>
 	<string name="vevent_add">Zum Kalender hinzufügen</string>
 	<string name="vevent_failed">Konnte nicht zum Kalender hinzufügen</string>
@@ -453,6 +455,7 @@
 	<string name="parsed_type_sepa_epc_qr">SEPA EPC QR</string>
 	<string name="parsed_type_emv_payment">Bezahlcode</string>
 	<string name="parsed_type_bitcoin_payment">Bitcoin-Zahlung</string>
+	<string name="parsed_type_nano_payment">Nano-Zahlung</string>
 	<string name="parsed_type_swiss_qr_bill">Schweizer QR-Rechnung</string>
 	<string name="parsed_type_email">E-Mail</string>
 	<string name="parsed_type_url">Webseite</string>
@@ -539,7 +542,7 @@
 	<string name="easy_connect_mac_address">MAC-Adresse</string>
 	<string name="easy_connect_channels">Kanäle</string>
 	<string name="easy_connect_public_key">Öffentlicher Schlüssel</string>
-	<string name="connect_device">Gerät mit WLAN verbinden</string>
+	<string name="connect_device">Gerät verbinden</string>
 	<string name="formatted_json">Formatiertes JSON</string>
 	<string name="dynamic_colors">Dynamische Farben</string>
 	<string name="dynamic_colors_summary">Systemfarben für das App-Design verwenden. Erfordert Android 12 oder höher.</string>

@@ -49,6 +49,7 @@
 	<string name="copied_to_clipboard">Copiado al portapapeles</string>
 	<string name="copy_password">Copiar contraseña al portapapeles</string>
 	<string name="open_url">Abrir URL</string>
+	<string name="ambiguous_payment">No se pueden abrir enlaces de pago con parámetros repetidos.</string>
 	<string name="cannot_resolve_action">Ninguna aplicación puede abrir eso</string>
 	<string name="format">Formato</string>
 	<string name="all_formats">Todos los formatos</string>
@@ -99,6 +100,7 @@
 	<string name="profile_current">Perfil actual</string>
 	<string name="profile_remove_confirm">¿Eliminar este perfil?</string>
 	<string name="profile_share_qr">Compartir perfil como código QR</string>
+	<string name="profile_unlock">Desbloquea el dispositivo para cambiar de perfil o importar perfiles.</string>
 	<string name="profile_import_set_default">¿Importar y activar este perfil?</string>
 	<string name="profile_import_forward_url">¿Enviar los próximos escaneos a esta URL?\n\n%1$s</string>
 	<string name="profile_import_bluetooth">¿Enviar los próximos escaneos a este dispositivo Bluetooth?\n\n%1$s</string>
@@ -453,6 +455,7 @@
 	<string name="parsed_type_sepa_epc_qr">SEPA EPC QR</string>
 	<string name="parsed_type_emv_payment">Código de pago</string>
 	<string name="parsed_type_bitcoin_payment">Pago con Bitcoin</string>
+	<string name="parsed_type_nano_payment">Pago con Nano</string>
 	<string name="parsed_type_swiss_qr_bill">QR-factura suiza</string>
 	<string name="parsed_type_email">Correo electrónico</string>
 	<string name="parsed_type_url">Sitio web</string>

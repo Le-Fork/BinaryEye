@@ -48,6 +48,7 @@
 	<string name="copied_to_clipboard">Naar klembord gekopieerd</string>
 	<string name="copy_password">Kopieer wachtwoord naar klembord</string>
 	<string name="open_url">URL openen</string>
+	<string name="ambiguous_payment">Betaallinks met dubbele parameters kunnen niet worden geopend.</string>
 	<string name="cannot_resolve_action">Geen enkele toepassing kan dat openen</string>
 	<string name="format">Formaat</string>
 	<string name="all_formats">Alle formaten</string>
@@ -98,6 +99,7 @@
 	<string name="profile_current">Huidig profiel</string>
 	<string name="profile_remove_confirm">Dit profiel verwijderen?</string>
 	<string name="profile_share_qr">Profiel delen als QR-code</string>
+	<string name="profile_unlock">Ontgrendel je apparaat om van profiel te wisselen of profielen te importeren.</string>
 	<string name="profile_import_set_default">Dit profiel importeren en activeren?</string>
 	<string name="profile_import_forward_url">Toekomstige scans naar deze URL sturen?\n\n%1$s</string>
 	<string name="profile_import_bluetooth">Toekomstige scans naar dit Bluetooth-apparaat sturen?\n\n%1$s</string>
@@ -452,6 +454,7 @@
 	<string name="parsed_type_sepa_epc_qr">SEPA EPC QR</string>
 	<string name="parsed_type_emv_payment">Betaalcode</string>
 	<string name="parsed_type_bitcoin_payment">Bitcoin-betaling</string>
+	<string name="parsed_type_nano_payment">Nano-betaling</string>
 	<string name="parsed_type_swiss_qr_bill">Zwitserse QR-factuur</string>
 	<string name="parsed_type_email">E-mail</string>
 	<string name="parsed_type_url">Website</string>

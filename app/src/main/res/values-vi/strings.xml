@@ -47,6 +47,7 @@
 	<string name="copied_to_clipboard">Đã sao chép</string>
 	<string name="copy_password">Sao chép mật khẩu</string>
 	<string name="open_url">Mở đường dẫn</string>
+	<string name="ambiguous_payment">Không thể mở liên kết thanh toán có tham số trùng lặp.</string>
 	<string name="cannot_resolve_action">Không có ứng dụng nào mở được nội dung này</string>
 	<string name="format">Định dạng</string>
 	<string name="all_formats">Tất cả định dạng</string>
@@ -97,6 +98,7 @@
 	<string name="profile_current">Hồ sơ hiện tại</string>
 	<string name="profile_remove_confirm">Xóa hồ sơ này?</string>
 	<string name="profile_share_qr">Chia sẻ hồ sơ dưới dạng mã QR</string>
+	<string name="profile_unlock">Mở khóa thiết bị để chuyển đổi hoặc nhập hồ sơ.</string>
 	<string name="profile_import_set_default">Nhập và kích hoạt hồ sơ này?</string>
 	<string name="profile_import_forward_url">Gửi các kết quả quét sau này đến URL này?\n\n%1$s</string>
 	<string name="profile_import_bluetooth">Gửi các kết quả quét sau này đến thiết bị Bluetooth này?\n\n%1$s</string>
@@ -450,6 +452,7 @@
 	<string name="parsed_type_sepa_epc_qr">SEPA EPC QR</string>
 	<string name="parsed_type_emv_payment">Mã thanh toán</string>
 	<string name="parsed_type_bitcoin_payment">Thanh toán Bitcoin</string>
+	<string name="parsed_type_nano_payment">Thanh toán Nano</string>
 	<string name="parsed_type_swiss_qr_bill">Hóa đơn QR Thụy Sĩ</string>
 	<string name="parsed_type_email">Email</string>
 	<string name="parsed_type_url">Trang web</string>

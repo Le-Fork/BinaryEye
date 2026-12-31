@@ -14,6 +14,8 @@ import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import androidx.core.view.descendants
+import de.markusfisch.android.binaryeye.BOARDING_PASS
+import de.markusfisch.android.binaryeye.OTP_LINK
 import de.markusfisch.android.binaryeye.R
 import de.markusfisch.android.binaryeye.actions.Action
 import de.markusfisch.android.binaryeye.actions.search.OpenOrSearchAction
@@ -24,6 +26,7 @@ import de.markusfisch.android.binaryeye.adapter.prettifyFormatName
 import de.markusfisch.android.binaryeye.app.prefs
 import de.markusfisch.android.binaryeye.database.Scan
 import de.markusfisch.android.binaryeye.view.hideWhileKeyboardIsOpen
+import de.markusfisch.android.binaryeye.search.SearchSettings
 import de.markusfisch.android.binaryeye.search.SearchTarget
 import de.markusfisch.android.binaryeye.search.saveSearchTargets
 import de.markusfisch.android.binaryeye.search.searchTargets
@@ -42,6 +45,12 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+
+private const val PLAIN_TEXT = "Some text"
+
+// An export with the account "alice" and the secret "foobar".
+private const val OTP_EXPORT =
+	"otpauth-migration://offline?data=ChUKBmZvb2JhchIFYWxpY2UgASgBMAI%3D"
 
 @RunWith(RobolectricTestRunner::class)
 class DecodeActivityTest {
@@ -175,9 +184,33 @@ class DecodeActivityTest {
 	}
 
 	@Test
+	fun opensPaddedExportsWithTheAuthenticator() {
+		launch(" $OTP_EXPORT ") { activity ->
+			assertEquals(OTP_EXPORT, shadowOf(activity).nextStartedActivity.dataString)
+		}
+	}
+
+	@Test
+	fun asksBeforeAutomaticallySearchingForABoardingPass() {
+		val original = prefs.searchSettings
+		prefs.searchSettings = original.copy(defaultId = SearchSettings.GOOGLE)
+		shadowOf(RuntimeEnvironment.getApplication()).checkActivities(true)
+		try {
+			launch(BOARDING_PASS) { activity ->
+				val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+				assertTrue(dialog.isShowing)
+				dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+				shadowOf(Looper.getMainLooper()).idle()
+				assertNull(shadowOf(activity).nextStartedActivity)
+			}
+		} finally {
+			prefs.searchSettings = original
+		}
+	}
+
+	@Test
 	fun asksBeforeSearchingForSecrets() {
-		val content = "otpauth://totp/me?secret=GEZDGNBV"
-		launch(content) { activity ->
+		launch(OTP_LINK) { activity ->
 			val shadow = shadowOf(activity)
 			fun answer(button: Int): String? {
 				activity.search("Google")
@@ -190,9 +223,50 @@ class DecodeActivityTest {
 			assertNull(answer(AlertDialog.BUTTON_NEGATIVE))
 			assertTrue(
 				checkNotNull(answer(AlertDialog.BUTTON_POSITIVE))
-					.endsWith(Uri.encode(content))
+					.endsWith(Uri.encode(OTP_LINK))
 			)
 		}
+	}
+
+	@Test
+	@Config(sdk = [33])
+	fun toolbarShowsLabelsInTooltips() {
+		prefs.openImmediately = false
+		launch(OTP_LINK) { activity ->
+			val buttons = activity.findViewById<ViewGroup>(R.id.content_actions)
+				.descendants.filterIsInstance<TextView>().toList()
+			assertTrue(buttons.isNotEmpty())
+			for (button in buttons) {
+				assertEquals(button.text, button.tooltipText)
+			}
+			val open = activity.findViewById<TextView>(R.id.open)
+			activity.findViewById<TextView>(R.id.content).text = PLAIN_TEXT
+			shadowOf(Looper.getMainLooper()).idle()
+			assertEquals(
+				activity.getString(R.string.search_web),
+				open.tooltipText
+			)
+		}
+	}
+
+	// The actions have a fixed size, so larger labels would be cut off.
+	@Test
+	fun toolbarLabelsIgnoreTheFontScale() {
+		prefs.openImmediately = false
+		fun labelSizes(fontScale: Float): List<Float> {
+			RuntimeEnvironment.setFontScale(fontScale)
+			var sizes = emptyList<Float>()
+			launch(PLAIN_TEXT) { activity ->
+				sizes = activity.findViewById<ViewGroup>(R.id.content_actions)
+					.descendants.filterIsInstance<TextView>()
+					.map { it.textSize }.toList()
+			}
+			return sizes
+		}
+
+		val sizes = labelSizes(1f)
+		assertTrue(sizes.isNotEmpty())
+		assertEquals(sizes, labelSizes(2f))
 	}
 
 	@Test
@@ -204,7 +278,7 @@ class DecodeActivityTest {
 	fun sharesFromToolbarOnOtherScreens() = assertSharesFromMenu(false)
 
 	private fun assertSharesFromMenu(inMenu: Boolean) {
-		launch("Some text") { activity ->
+		launch(PLAIN_TEXT) { activity ->
 			assertTrue(activity.isShown(R.id.action_search))
 			assertEquals(!inMenu, activity.isShown(R.id.action_share))
 			activity.findViewById<View>(R.id.action_more).performClick()
@@ -283,8 +357,7 @@ class DecodeActivityTest {
 	@Test
 	fun showsSecretOnlyAfterTap() {
 		prefs.openImmediately = false
-		// An export with the account "alice" and the secret "foobar".
-		launch("otpauth-migration://offline?data=ChUKBmZvb2JhchIFYWxpY2UgASgBMAI%3D") { activity ->
+		launch(OTP_EXPORT) { activity ->
 			val secret = "MZXW6YTBOI"
 			val clipboard = activity.getSystemService(
 				Context.CLIPBOARD_SERVICE

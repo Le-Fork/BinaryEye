@@ -91,11 +91,13 @@ import de.markusfisch.android.binaryeye.net.returnTargetLabel
 import de.markusfisch.android.binaryeye.net.scanImageMaxSize
 import de.markusfisch.android.binaryeye.net.sendAsync
 import de.markusfisch.android.binaryeye.net.shouldSendScanImage
+import de.markusfisch.android.binaryeye.os.isLocked
 import de.markusfisch.android.binaryeye.os.showWhenLocked
 import de.markusfisch.android.binaryeye.preference.Preferences
 import de.markusfisch.android.binaryeye.text.toRegexOrNull
 import de.markusfisch.android.binaryeye.view.errorFeedback
 import de.markusfisch.android.binaryeye.view.initBars
+import de.markusfisch.android.binaryeye.view.initToolbarTooltips
 import de.markusfisch.android.binaryeye.view.scanFeedback
 import de.markusfisch.android.binaryeye.view.setTopBarPaddingFromWindowInsets
 import de.markusfisch.android.binaryeye.view.textView
@@ -265,6 +267,7 @@ class CameraActivity : AppCompatActivity() {
 		super.onCreate(state)
 		showWhenLocked()
 		setContentView(R.layout.activity_camera)
+		initToolbarTooltips()
 
 		// Necessary to get the right translation after setting a
 		// custom locale.
@@ -300,7 +303,7 @@ class CameraActivity : AppCompatActivity() {
 		if (state == null) {
 			// onResume() recreates the activity if the profile changed.
 			intent?.shortcutProfile()?.let { name ->
-				if (isKnownProfile(name)) {
+				if (isKnownProfile(name) && canChangeProfile()) {
 					prefs.load(this, name)
 				}
 			}
@@ -361,12 +364,11 @@ class CameraActivity : AppCompatActivity() {
 	}
 
 	private fun Context.firstStart(): Boolean {
-		val welcomeShownName = "welcome_shown"
-		if (prefs.defaultPreferences.getBoolean(welcomeShownName, false)) {
+		if (prefs.defaultPreferences.getBoolean(WELCOME_SHOWN, false)) {
 			return false
 		}
 		prefs.defaultPreferences.edit {
-			putBoolean(welcomeShownName, true)
+			putBoolean(WELCOME_SHOWN, true)
 		}
 		val packageInfo = packageManager.getPackageInfo(packageName, 0)
 		val installedSince = System.currentTimeMillis() -
@@ -810,7 +812,18 @@ class CameraActivity : AppCompatActivity() {
 		startIntentOrToast(intent)
 	}
 
+	private fun canChangeProfile(): Boolean {
+		if (isLocked()) {
+			toast(R.string.profile_unlock)
+			return false
+		}
+		return true
+	}
+
 	private fun pickProfile() {
+		if (!canChangeProfile()) {
+			return
+		}
 		val profiles = arrayOf<String?>(null) + prefs.profiles
 		val labels = profiles.map {
 			prefs.profileLabel(this, it)
@@ -827,6 +840,9 @@ class CameraActivity : AppCompatActivity() {
 	}
 
 	private fun switchProfile(name: String?) {
+		if (!canChangeProfile()) {
+			return
+		}
 		storeSettings()
 		prefs.load(this, name)
 		loadPreferences()
@@ -1482,8 +1498,16 @@ class CameraActivity : AppCompatActivity() {
 		}
 	}
 
-	private fun importProfile(text: String): Boolean {
+	internal fun importProfile(text: String): Boolean {
 		val profile = prefs.parseProfileImport(text) ?: return false
+		if (isLocked()) {
+			MaterialAlertDialogBuilder(this)
+				.setMessage(R.string.profile_unlock)
+				.setPositiveButton(android.R.string.ok, null)
+				.setOnDismissListener { decoding = true }
+				.show()
+			return true
+		}
 		val preview = buildList {
 			add(getString(R.string.profile_import_set_default))
 			profile.searchSettings.links.forEach {
@@ -1522,7 +1546,7 @@ class CameraActivity : AppCompatActivity() {
 			.setPositiveButton(android.R.string.ok) { _, _ -> accepted = true }
 			.setNegativeButton(android.R.string.cancel, null)
 			.setOnDismissListener {
-				if (!accepted) {
+				if (!accepted || !canChangeProfile()) {
 					decoding = true
 				} else {
 					val url = profile.forwardingUrl
@@ -1560,7 +1584,12 @@ class CameraActivity : AppCompatActivity() {
 				decision = false
 			}
 			.setOnDismissListener {
-				decision?.let(onDecision) ?: run { decoding = true }
+				val answer = decision
+				if (answer != null && canChangeProfile()) {
+					onDecision(answer)
+				} else {
+					decoding = true
+				}
 			}
 			.show()
 	}
@@ -1586,6 +1615,7 @@ class CameraActivity : AppCompatActivity() {
 	}
 }
 
+internal const val WELCOME_SHOWN = "welcome_shown"
 internal const val ZOOM_RATIO = "zoom_ratio"
 
 // What was stored by the zoom bar.

@@ -48,6 +48,7 @@
 	<string name="copied_to_clipboard">Vágólapra helyezés</string>
 	<string name="copy_password">Jelszó másolása a vágólapra</string>
 	<string name="open_url">URL megnyitása</string>
+	<string name="ambiguous_payment">Az ismétlődő paramétereket tartalmazó fizetési hivatkozás nem nyitható meg.</string>
 	<string name="cannot_resolve_action">Nincs alkalmazás, amely meg tudná nyitni azt</string>
 	<string name="format">Formátum</string>
 	<string name="all_formats">Minden formátum</string>
@@ -98,6 +99,7 @@
 	<string name="profile_current">Aktuális profil</string>
 	<string name="profile_remove_confirm">Eltávolítja ezt a profilt?</string>
 	<string name="profile_share_qr">Profil megosztása QR-kódként</string>
+	<string name="profile_unlock">Profilváltáshoz vagy profilok importálásához oldja fel az eszköz zárolását.</string>
 	<string name="profile_import_set_default">Importálja és aktiválja ezt a profilt?</string>
 	<string name="profile_import_forward_url">Elküldi a későbbi beolvasások eredményét erre az URL-re?\n\n%1$s</string>
 	<string name="profile_import_bluetooth">Elküldi a későbbi beolvasások eredményét erre a Bluetooth-eszközre?\n\n%1$s</string>
@@ -452,6 +454,7 @@
 	<string name="parsed_type_sepa_epc_qr">SEPA EPC QR</string>
 	<string name="parsed_type_emv_payment">Fizetési kód</string>
 	<string name="parsed_type_bitcoin_payment">Bitcoin-fizetés</string>
+	<string name="parsed_type_nano_payment">Nano-fizetés</string>
 	<string name="parsed_type_swiss_qr_bill">Svájci QR-számla</string>
 	<string name="parsed_type_email">E-mail</string>
 	<string name="parsed_type_url">Weboldal</string>

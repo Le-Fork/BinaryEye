@@ -47,6 +47,7 @@
 	<string name="copied_to_clipboard">클립보드에 복사되었습니다</string>
 	<string name="copy_password">클립보드에 비밀번호 복사</string>
 	<string name="open_url">URL 열기</string>
+	<string name="ambiguous_payment">매개변수가 중복된 결제 링크는 열 수 없습니다.</string>
 	<string name="cannot_resolve_action">어떤 앱도 열 수 없습니다</string>
 	<string name="format">형식</string>
 	<string name="all_formats">모든 형식</string>
@@ -97,6 +98,7 @@
 	<string name="profile_current">현재 프로필</string>
 	<string name="profile_remove_confirm">이 프로필을 제거할까요?</string>
 	<string name="profile_share_qr">프로필을 QR 코드로 공유</string>
+	<string name="profile_unlock">프로필을 전환하거나 가져오려면 기기 잠금을 해제하세요.</string>
 	<string name="profile_import_set_default">이 프로필을 가져와 활성화하시겠습니까?</string>
 	<string name="profile_import_forward_url">앞으로 스캔한 결과를 이 URL로 보낼까요?\n\n%1$s</string>
 	<string name="profile_import_bluetooth">앞으로 스캔한 결과를 이 블루투스 기기로 보낼까요?\n\n%1$s</string>
@@ -450,6 +452,7 @@
 	<string name="parsed_type_sepa_epc_qr">SEPA EPC QR</string>
 	<string name="parsed_type_emv_payment">결제 코드</string>
 	<string name="parsed_type_bitcoin_payment">비트코인 결제</string>
+	<string name="parsed_type_nano_payment">Nano 결제</string>
 	<string name="parsed_type_swiss_qr_bill">스위스 QR 청구서</string>
 	<string name="parsed_type_email">이메일</string>
 	<string name="parsed_type_url">웹사이트</string>

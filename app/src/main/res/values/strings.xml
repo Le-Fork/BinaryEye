@@ -60,6 +60,7 @@
 	<string name="copied_to_clipboard">Copied to clipboard</string>
 	<string name="copy_password">Copy password into clipboard</string>
 	<string name="open_url">Open URL</string>
+	<string name="ambiguous_payment">Cannot open a payment link with repeated parameters.</string>
 	<string name="cannot_resolve_action">No application can open that</string>
 	<string name="format">Format</string>
 	<string name="all_formats">All formats</string>
@@ -110,6 +111,7 @@
 	<string name="profile_current">Current profile</string>
 	<string name="profile_remove_confirm">Remove this profile?</string>
 	<string name="profile_share_qr">Share profile as QR code</string>
+	<string name="profile_unlock">Unlock your device to switch or import profiles.</string>
 	<string name="profile_import_set_default">Import and activate this profile?</string>
 	<string name="profile_import_forward_url">Send future scans to this URL?\n\n%1$s</string>
 	<string name="profile_import_bluetooth">Send future scans to this Bluetooth device?\n\n%1$s</string>
@@ -336,6 +338,7 @@
 	<string name="parsed_type_sepa_epc_qr">SEPA EPC QR</string>
 	<string name="parsed_type_emv_payment">Payment code</string>
 	<string name="parsed_type_bitcoin_payment">Bitcoin payment</string>
+	<string name="parsed_type_nano_payment">Nano payment</string>
 	<string name="parsed_type_swiss_qr_bill">Swiss QR-bill</string>
 	<string name="parsed_type_email">Email</string>
 	<string name="parsed_type_url">Website</string>
